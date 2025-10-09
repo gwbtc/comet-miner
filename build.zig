@@ -21,9 +21,12 @@ const supported_targets: []const std.Target.Query = &[_]std.Target.Query{
 
 const targets: []const std.Target.Query = main_targets;
 
+const Program = enum { urbit, comet_miner };
+
 const BuildCfg = struct {
     version: []const u8,
     pace: []const u8,
+    program: Program,
     binary_name: []const u8,
     flags: []const []const u8 = &.{},
     include_test_steps: bool = true,
@@ -85,11 +88,17 @@ pub fn build(b: *std.Build) !void {
         "Enable snapshot validation (-DU3_SNAPSHOT_VALIDATION)",
     ) orelse false;
 
+    const program = b.option(
+        Program,
+        "program",
+        "Program to build (Default: urbit)",
+    ) orelse .urbit;
+
     const binary_name = b.option(
         []const u8,
         "binary-name",
         "Binary name (Default: urbit)",
-    ) orelse "urbit";
+    ) orelse if (program == .urbit) "urbit" else "comet_miner";
 
     const asan = if (target.query.isNative())
         b.option(
@@ -137,6 +146,7 @@ pub fn build(b: *std.Build) !void {
         .pace = pace,
         .flags = copts,
         .binary_name = binary_name,
+        .program = program,
         .cpu_dbg = cpu_dbg,
         .mem_dbg = mem_dbg,
         .c3dbg = c3dbg,
@@ -417,6 +427,7 @@ fn buildBinary(
     urbit.linkLibrary(pkg_noun.artifact("noun"));
     urbit.linkLibrary(pkg_c3.artifact("c3"));
     urbit.linkLibrary(pkg_ur.artifact("ur"));
+    urbit.linkLibrary(pkg_ent.artifact("ent"));
 
     urbit.linkLibrary(gmp.artifact("gmp"));
     urbit.linkLibrary(h2o.artifact("h2o"));
@@ -457,10 +468,11 @@ fn buildBinary(
         }
     }
 
+    const main_file: []const u8 = if (cfg.program == .urbit) "main.c" else "comet_miner.c";
     urbit.addCSourceFiles(.{
         .root = b.path("pkg/vere"),
         .files = &.{
-            "main.c",
+            main_file,
         },
         .flags = urbit_flags.items,
     });

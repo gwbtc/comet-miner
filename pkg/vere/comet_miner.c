@@ -1,0 +1,393 @@
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+#include "urcrypt.h"
+#include "ent/ent.h"
+#include "c3/c3.h"
+#include "ivory.h"
+#include "noun.h"
+#include "ur/ur.h"
+#include "serial.h"
+#include <getopt.h>
+
+void
+urcrypt_shaf(uint8_t *salt, size_t salt_length,
+             const uint8_t *message, size_t message_length,
+             uint8_t out[16]) {
+  uint8_t _out[32];
+  memset(_out, 0, 32);
+  urcrypt_shas(salt, salt_length, message, message_length, _out);
+  for (int i = 0; i < 16; i++)
+    out[i] = _out[i] ^ _out[i + 16]; 
+}
+
+
+void set_16_bit(c3_d sar_d[1024], c3_s star) {
+  sar_d[star >> 6] |= (1ULL << (star & 0x3f));
+}
+
+
+c3_o
+inc_512(c3_y buf_c[512]) {
+  c3_d* buf_d = (void*)buf_c;
+  for (c3_w i = 0; i < 8; i++) {
+    if ( UINT64_MAX != buf_d[i] ) {
+      buf_d[i]++;
+      return c3y;
+    }
+  }
+  return c3n;
+}
+
+c3_o has_16_bit(c3_d sar_d[1024], c3_s star) {
+  c3_d star_chunk = sar_d[star >> 6];
+  c3_d sti = (1ULL << (star & 0x3f));
+  return ((sar_d[star >> 6] & (1ULL << (star & 0x3f))) != 0) ? c3y : c3n;
+}
+
+static void
+_mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
+  uint8_t salt[32];
+  memset(salt, 0, 32);
+  salt[0] = 'b';
+  salt[1] = 'f';
+  salt[2] = 'i';
+  salt[3] = 'g';
+
+  uint8_t seed[64];
+  uint8_t private[64];
+  uint8_t public[32];
+  uint8_t comet[16];
+  uint8_t ring[64];
+  uint8_t pass[65];
+  pass[0] = 'b';
+  memset(seed, 0, 64);
+  memset(ring, 0, 64);
+  memset(private, 0, 64);
+  memset(public, 0, 32);
+  memset(comet, 0, 16);
+  uint64_t tries = 0;
+  ent_getentropy(seed, 64);
+  while (true) {
+    tries = tries + 1;
+    if ( c3n == inc_512(seed) ) {
+      ent_getentropy(seed, 64);
+    }
+    urcrypt_shal(seed, 64, ring);
+    urcrypt_ed_luck(ring, pass + 1, private);
+    urcrypt_ed_luck(ring + 32, pass + 1 + 32, private);
+    urcrypt_shaf(salt, 32, pass, 65, comet);
+    //ed25519_create_keypair(public, private, seed);
+    //urcrypt_ed_add_scalar_public_private(public, private, public, public_tw, private_tw);
+    //ed25519_add_scalar(public_tw, private_tw, public);
+    c3_s sar_s, fep_s;
+    sar_s = comet[0] + (comet[1] << 8);
+    fep_s = comet[14] + (comet[15] << 8);
+
+    if ( ( (NULL == sar_d) ||
+           (c3y == has_16_bit(sar_d, sar_s)) ) &&
+         ( (c3n == pef_o) ||
+           (pef_s == fep_s) ) ) {
+
+      break;
+    }
+
+
+    if ( 0 == (tries % 10000) )
+      printf("tries: %llu\n", tries);
+  }
+  printf("tries: %llu\n", tries);
+
+  u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
+  c3_c* sed_c = u3r_string(sed);
+  printf("seed: %s\n", sed_c);
+  u3z(sed);
+  c3_free(sed_c);
+
+  u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(64, ring));
+  c3_c* rin_c = u3r_string(rin);
+  printf("ring: %s\n", rin_c);
+  u3z(rin);
+  c3_free(rin_c);
+
+  u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
+  c3_c* com_c = u3r_string(com);
+  printf("comet: %s\n", com_c);
+  u3z(com);
+  c3_free(com_c);
+}
+
+static void
+_mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak) {
+  uint8_t salt[32];
+  memset(salt, 0, 32);
+  salt[0] = 'c';
+  salt[1] = 'f';
+  salt[2] = 'i';
+  salt[3] = 'g';
+
+  uint8_t seed[64];
+  uint8_t public[32];
+  uint8_t private[64];
+  uint8_t tw_public[32];
+  uint8_t tw_private[64];
+  uint8_t comet[16];
+  uint8_t ring[64];
+  memset(seed, 0, 64);
+  memset(ring, 0, 64);
+  memset(private, 0, 64);
+  memset(comet, 0, 16);
+  uint64_t tries = 0;
+  uint8_t tw_dat[4096];
+  uint8_t tw_sca[32];
+  assert(tw_len + 32 <= 4096);
+  ent_getentropy(seed, 64);
+  while (true) {
+    tries = tries + 1;
+    if ( c3n == inc_512(seed) ) {
+      ent_getentropy(seed, 64);
+    }
+    urcrypt_shal(seed, 64, ring);
+    urcrypt_ed_luck(ring, public, private);
+    memcpy(tw_dat, public, 32);
+    memcpy(tw_dat + 32, tweak, tw_len);
+    urcrypt_shay(tw_dat, 32 + tw_len, tw_sca);
+    memcpy(tw_public, public, 32);
+    memcpy(tw_private, private, 64);
+    urcrypt_ed_add_scalar_public_private(tw_public, tw_private, tw_sca);
+    urcrypt_shaf(salt, 32, tw_public, 32, comet);
+    c3_s sar_s, fep_s;
+    sar_s = comet[0] + (comet[1] << 8);
+    fep_s = comet[14] + (comet[15] << 8);
+
+    if ( ( (NULL == sar_d) ||
+           (c3y == has_16_bit(sar_d, sar_s)) ) &&
+         ( (c3n == pef_o) ||
+           (pef_s == fep_s) ) ) {
+      break;
+    }
+
+    if ( 0 == (tries % 10000) )
+      printf("tries: %llu\n", tries);
+  }
+  printf("tries: %llu\n", tries);
+
+  u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
+  c3_c* sed_c = u3r_string(sed);
+  printf("seed: %s\n", sed_c);
+  u3z(sed);
+  c3_free(sed_c);
+  
+  u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(64, ring));
+  c3_c* rin_c = u3r_string(rin);
+  printf("ring: %s\n", rin_c);
+  u3z(rin);
+  c3_free(rin_c);
+
+  u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
+  c3_c* com_c = u3r_string(com);
+  printf("comet: %s\n", com_c);
+  u3z(com);
+  c3_free(com_c);
+}
+
+
+/* _setup(): prepare for tests.
+*/
+static void
+_setup(void)
+{
+  c3_d          len_d = u3_Ivory_pill_len;
+  c3_y*         byt_y = u3_Ivory_pill;
+  u3_cue_xeno*  sil_u;
+  u3_weak       pil;
+
+  u3C.wag_w |= u3o_hashless;
+  u3m_boot_lite(1ULL << 33);
+  sil_u = u3s_cue_xeno_init_with(ur_fib27, ur_fib28);
+  if ( u3_none == (pil = u3s_cue_xeno_with(sil_u, len_d, byt_y)) ) {
+    printf("*** fail _setup 1\n");
+    exit(1);
+  }
+  u3s_cue_xeno_done(sil_u);
+  if ( c3n == u3v_boot_lite(pil) ) {
+    printf("*** fail _setup 2\n");
+    exit(1);
+  }
+}
+
+static void _print_help(c3_c* name) {
+  printf("Usage: %s [-b | -c] [--no-stars || ~sampel ...]\n", name);
+  printf("Comet miner\n");
+  
+  printf("OPTIONS:\n");
+  printf("  -h, --help           Show this help message and exit\n");
+  printf("  -b                   Mine a crypto suite B comet\n");
+  printf("  -c                   Mine a crypto suite C comet\n");
+  printf("  --no-stars           Mine under any star\n");
+  
+  printf("\nEXAMPLES:\n");
+  printf("  %s --help\n", name);
+  printf("  %s --verbose --output result.txt\n", name);
+  printf("  %s -c 42 -f\n", name);
+}
+
+
+c3_i
+main(c3_i   argc,
+     c3_c** argv)
+{
+  _setup();
+  // Define long options
+  static struct option opt_u[] = {
+    {"help",      no_argument,        0, 'h'},
+    {"suite-b",   no_argument,        0, 'b'},
+    {"suite-c",   no_argument,        0, 'c'},
+    {"tweak",     required_argument,  0, 't'},
+    {"prefix",    required_argument,  0, 'p'},
+    {"any-star",  no_argument,        0, 'a'},
+    {0, 0, 0, 0}  // End of options marker
+  };
+
+  c3_w twe_w = 0;
+  c3_c* twe_c = NULL;
+  c3_y* twe_y = NULL;
+  c3_c* pef_c = NULL;
+  c3_d* sar_d = NULL;
+  c3_o any_o = c3n;
+  c3_o suite_b = c3n;
+  c3_o suite_c = c3n;
+  
+  c3_i opt_i;
+  c3_i ind_i = 0;
+  
+  // Parse command line arguments
+  while ((opt_i = getopt_long(argc, argv, "hbctp:a", opt_u, &ind_i)) != -1) {
+    switch (opt_i) {
+      case 'h': {
+        _print_help(argv[0]);
+        exit(EXIT_SUCCESS);
+        break;
+      }
+      case 'a': {
+        any_o = c3y;
+        break;
+      }
+      case 'b': {
+        suite_b = c3y;
+        break;
+      }
+      case 'c': {
+        suite_c = c3y;
+        break;
+      }
+      case 't': {
+        twe_c = optarg;
+        break;
+      }
+      case 'p': {
+        pef_c = optarg;
+        break;
+      }
+
+      default:
+        fprintf(stderr, "Unexpected option: %c\n", opt_i);
+        exit(EXIT_FAILURE);
+    }
+  }
+
+  if ( suite_b == suite_c ) {
+    fprintf(stderr, "Must choose exactly one of -b (--suite-b) or -c (--suite-c)\n");
+    exit(EXIT_FAILURE);
+  }
+
+  if ( (c3n == suite_c) && (NULL != twe_c) ) {
+    fprintf(stderr, "Tweak incompatible with crypto suite B");
+    exit(EXIT_FAILURE);
+  }
+
+  if ( NULL != twe_c ) {
+    c3_c* twe_opt = twe_c;
+    u3_noun twe = u3v_wish(twe_c);
+    if ( c3n == u3ud(twe) ) {
+      fprintf(stderr, "Tweak must be an atom");
+      exit(EXIT_FAILURE);
+    }
+
+    twe_y = u3r_bytes_all(&twe_w, twe);
+    u3z(twe);
+  }
+
+  ind_i = optind;
+  // Process any remaining non-option arguments
+  if (ind_i < argc) {
+    if ( c3y == any_o ) {
+      printf("Specifying specific stars combined with option -a (--any-star)\n");
+      exit(EXIT_FAILURE);
+    }
+    c3_w len_w = argc - ind_i;
+    c3_s* sar_s = c3_calloc(len_w);
+    c3_c star[8];
+    star[0] = '~';
+    star[7] = 0;
+    printf("mining stars");
+    for (c3_w i = 0; i < len_w; i++) {
+      if ( 6 != strlen(argv[ind_i + i]) ) {
+        u3l_log("%s is not a star\n", star);
+        exit(EXIT_FAILURE);
+      }
+      memcpy(&star[1], argv[ind_i + i], 6);
+      printf("star: %s", star);
+      u3_noun str = u3i_string(star);
+      u3_noun sar = u3dc("slaw", c3__p, str);
+
+      if ( u3_nul == sar ) {
+        u3l_log("invalid star: %s\n", star);
+        exit(EXIT_FAILURE);
+      }
+      u3_noun ras = u3t(sar);
+      u3z(sar);
+      sar_s[i] = ras;
+    }
+    printf("\n");
+    sar_d = c3_calloc(1024 * sizeof(c3_d));
+
+    for (c3_w i = 0; i < len_w; i++) {
+      set_16_bit(sar_d, sar_s[i]);
+    }
+    c3_free(sar_s);
+  }
+
+
+
+  c3_o pef_o = c3n;
+  c3_s pef_s;
+  if ( NULL != pef_c ) {
+    c3_c fep_c[8];
+    fep_c[0] = '~';
+    fep_c[7] = 0;
+    if ( 6 != strlen(pef_c) ) {
+      u3l_log("%s is not a valid prefix\n", pef_c);
+      exit(EXIT_FAILURE);
+    }
+    memcpy(&fep_c[1], pef_c, 6);
+    printf("fep_c: %s", fep_c);
+    u3_noun str = u3i_string(fep_c);
+    u3_noun fep = u3dc("slaw", c3__p, str);
+
+    if ( u3_nul == fep ) {
+      u3l_log("invalid prefix: %s\n", fep_c);
+      exit(EXIT_FAILURE);
+    }
+    u3_noun pef = u3t(fep);
+    u3z(fep);
+    pef_o = c3y;
+    pef_s = pef;
+  }
+
+  if ( c3y == suite_c ) {
+    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y);
+  } else {
+    _mine_b(sar_d, pef_o, pef_s);
+  }
+}
