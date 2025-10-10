@@ -9,6 +9,7 @@
 #include "ur/ur.h"
 #include "serial.h"
 #include <getopt.h>
+#include <inttypes.h>
 
 void
 urcrypt_shaf(uint8_t *salt, size_t salt_length,
@@ -94,9 +95,9 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
 
 
     if ( 0 == (tries % 10000) )
-      printf("tries: %llu\n", tries);
+      printf("tries: %" PRIu64 "\n", tries);
   }
-  printf("tries: %llu\n", tries);
+  printf("tries: %" PRIu64 "\n", tries);
 
   u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
   c3_c* sed_c = u3r_string(sed);
@@ -168,9 +169,9 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak)
     }
 
     if ( 0 == (tries % 10000) )
-      printf("tries: %llu\n", tries);
+      printf("tries: %" PRIu64 "\n", tries);
   }
-  printf("tries: %llu\n", tries);
+  printf("tries: %" PRIu64 "\n", tries);
 
   u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
   c3_c* sed_c = u3r_string(sed);
