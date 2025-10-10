@@ -343,11 +343,11 @@ main(c3_i   argc,
       exit(EXIT_FAILURE);
     }
     c3_w len_w = argc - ind_i;
-    c3_s* sar_s = c3_calloc(len_w);
+    c3_s* sar_s = c3_calloc(len_w * sizeof(*sar_s));
     c3_c star[8];
     star[0] = '~';
     star[7] = 0;
-    printf("mining stars");
+    printf("mining stars\n");
     for (c3_w i = 0; i < len_w; i++) {
       if ( 6 != strlen(argv[ind_i + i]) ) {
         u3l_log("%s is not a star\n", star);
