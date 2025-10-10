@@ -116,8 +116,6 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
   u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
   c3_c* fuw_c = u3r_string(fuw);
   printf("feed: %s\n", fuw_c);
-  u3z(kyz);
-  u3z(fed);
   u3z(fuw);
   c3_free(fuw_c);
 
