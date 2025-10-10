@@ -110,6 +110,16 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
   printf("ring: %s\n", rin_c);
   u3z(rin);
   c3_free(rin_c);
+  
+  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(64, ring)), u3_nul);
+  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), 0, kyz);
+  u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
+  c3_c* fuw_c = u3r_string(fuw);
+  printf("feed: %s\n", fuw_c);
+  u3z(kyz);
+  u3z(fed);
+  u3z(fuw);
+  c3_free(fuw_c);
 
   u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
   c3_c* com_c = u3r_string(com);
@@ -184,6 +194,14 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak)
   printf("ring: %s\n", rin_c);
   u3z(rin);
   c3_free(rin_c);
+
+  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(64, ring)), u3_nul);
+  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), 0, kyz);
+  u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
+  c3_c* fuw_c = u3r_string(fuw);
+  printf("feed: %s\n", fuw_c);
+  u3z(fuw);
+  c3_free(fuw_c);
 
   u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
   c3_c* com_c = u3r_string(com);
