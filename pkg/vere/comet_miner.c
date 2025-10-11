@@ -9,7 +9,23 @@
 #include "ur/ur.h"
 #include "serial.h"
 #include <getopt.h>
-#include <inttypes.h>
+
+u3_noun
+make_ring(uint8_t *seed, size_t tw_len, uint8_t *tweak) {
+  u3_noun sed = u3i_bytes(64, seed);
+  u3_noun twe = u3i_bytes(tw_len, tweak);
+
+  u3_noun lis = u3i_list(u3nq(u3nc('s', u3_nul), 3, u3nc(1, 'C'), u3_nul),
+                         u3nq(u3nc('s', u3_nul), 3, u3nc(64, sed), u3_nul),
+                         u3qe_mat(twe),
+                         u3_none);
+  u3_noun res = u3h(u3qg_plot_fax(0, lis));
+
+  u3z(twe);
+  u3z(lis);
+
+  return res;
+}
 
 void
 urcrypt_shaf(uint8_t *salt, size_t salt_length,
@@ -21,7 +37,6 @@ urcrypt_shaf(uint8_t *salt, size_t salt_length,
   for (int i = 0; i < 16; i++)
     out[i] = _out[i] ^ _out[i + 16]; 
 }
-
 
 void set_16_bit(c3_d sar_d[1024], c3_s star) {
   sar_d[star >> 6] |= (1ULL << (star & 0x3f));
@@ -44,6 +59,14 @@ c3_o has_16_bit(c3_d sar_d[1024], c3_s star) {
   c3_d star_chunk = sar_d[star >> 6];
   c3_d sti = (1ULL << (star & 0x3f));
   return ((sar_d[star >> 6] & (1ULL << (star & 0x3f))) != 0) ? c3y : c3n;
+}
+
+void reverse_bytes(uint8_t *buf, size_t len) {
+    for (size_t i = 0; i < len / 2; i++) {
+        uint8_t tmp = buf[i];
+        buf[i] = buf[len - 1 - i];
+        buf[len - 1 - i] = tmp;
+    }
 }
 
 static void
@@ -79,9 +102,6 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
     urcrypt_ed_luck(ring + 1, pass + 1, private);
     urcrypt_ed_luck(ring + 1 + 32, pass + 1 + 32, private);
     urcrypt_shaf(salt, 32, pass, 65, comet);
-    //ed25519_create_keypair(public, private, seed);
-    //urcrypt_ed_add_scalar_public_private(public, private, public, public_tw, private_tw);
-    //ed25519_add_scalar(public_tw, private_tw, public);
     c3_s sar_s, fep_s;
     sar_s = comet[0] + (comet[1] << 8);
     fep_s = comet[14] + (comet[15] << 8);
@@ -139,14 +159,13 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak)
   uint8_t seed[64];
   uint8_t public[32];
   uint8_t private[64];
-  uint8_t tw_public[32];
-  uint8_t tw_private[64];
   uint8_t comet[16];
   uint8_t ring[64];
   memset(seed, 0, 64);
-  memset(ring, 0, 64);
+  memset(public, 0, 32);
   memset(private, 0, 64);
   memset(comet, 0, 16);
+  memset(ring, 0, 64);
   uint64_t tries = 0;
   uint8_t tw_dat[4096];
   uint8_t tw_sca[32];
@@ -162,10 +181,8 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak)
     memcpy(tw_dat, public, 32);
     memcpy(tw_dat + 32, tweak, tw_len);
     urcrypt_shay(tw_dat, 32 + tw_len, tw_sca);
-    memcpy(tw_public, public, 32);
-    memcpy(tw_private, private, 64);
-    urcrypt_ed_add_scalar_public_private(tw_public, tw_private, tw_sca);
-    urcrypt_shaf(salt, 32, tw_public, 32, comet);
+    urcrypt_ed_add_scalar_public_private(public, private, tw_sca);
+    urcrypt_shaf(salt, 32, public, 32, comet);
     c3_s sar_s, fep_s;
     sar_s = comet[0] + (comet[1] << 8);
     fep_s = comet[14] + (comet[15] << 8);
@@ -188,13 +205,13 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak)
   u3z(sed);
   c3_free(sed_c);
   
-  u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(64, ring));
+  u3_noun rin = u3dc("scot", c3__uw, make_ring(ring, tw_len, tweak));
   c3_c* rin_c = u3r_string(rin);
   printf("ring: %s\n", rin_c);
   u3z(rin);
   c3_free(rin_c);
 
-  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(64, ring)), u3_nul);
+  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(65, ring)), u3_nul);
   u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), 0, kyz);
   u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
   c3_c* fuw_c = u3r_string(fuw);
