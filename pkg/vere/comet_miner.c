@@ -61,14 +61,6 @@ c3_o has_16_bit(c3_d sar_d[1024], c3_s star) {
   return ((sar_d[star >> 6] & (1ULL << (star & 0x3f))) != 0) ? c3y : c3n;
 }
 
-void reverse_bytes(uint8_t *buf, size_t len) {
-    for (size_t i = 0; i < len / 2; i++) {
-        uint8_t tmp = buf[i];
-        buf[i] = buf[len - 1 - i];
-        buf[len - 1 - i] = tmp;
-    }
-}
-
 static void
 _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
   uint8_t salt[32];
