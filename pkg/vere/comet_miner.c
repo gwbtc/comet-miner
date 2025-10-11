@@ -59,11 +59,12 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
   uint8_t private[64];
   uint8_t public[32];
   uint8_t comet[16];
-  uint8_t ring[64];
+  uint8_t ring[65];
   uint8_t pass[65];
   pass[0] = 'b';
+  ring[0] = 'B';
   memset(seed, 0, 64);
-  memset(ring, 0, 64);
+  memset(ring + 1, 0, 64);
   memset(private, 0, 64);
   memset(public, 0, 32);
   memset(comet, 0, 16);
@@ -74,9 +75,9 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
     if ( c3n == inc_512(seed) ) {
       ent_getentropy(seed, 64);
     }
-    urcrypt_shal(seed, 64, ring);
-    urcrypt_ed_luck(ring, pass + 1, private);
-    urcrypt_ed_luck(ring + 32, pass + 1 + 32, private);
+    urcrypt_shal(seed, 64, ring + 1);
+    urcrypt_ed_luck(ring + 1, pass + 1, private);
+    urcrypt_ed_luck(ring + 1 + 32, pass + 1 + 32, private);
     urcrypt_shaf(salt, 32, pass, 65, comet);
     //ed25519_create_keypair(public, private, seed);
     //urcrypt_ed_add_scalar_public_private(public, private, public, public_tw, private_tw);
@@ -105,13 +106,13 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
   u3z(sed);
   c3_free(sed_c);
 
-  u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(64, ring));
+  u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(65, ring));
   c3_c* rin_c = u3r_string(rin);
   printf("ring: %s\n", rin_c);
   u3z(rin);
   c3_free(rin_c);
   
-  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(64, ring)), u3_nul);
+  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(65, ring)), u3_nul);
   u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), 0, kyz);
   u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
   c3_c* fuw_c = u3r_string(fuw);
