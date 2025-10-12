@@ -10,6 +10,20 @@
 #include "serial.h"
 #include <getopt.h>
 
+void
+_read_int(const c3_c* str_c, c3_w* out_w)
+{
+  c3_c* end_c;
+  c3_w  par_w = strtoul(str_c, &end_c, 0);
+
+  if ( *str_c == '\0' || *end_c != '\0' ) {
+    fprintf(stderr, "Life/rift must be an integer\n");
+    exit(EXIT_FAILURE);
+  }
+  else
+    *out_w = par_w;
+}
+
 u3_noun
 make_ring(uint8_t *seed, size_t tw_len, uint8_t *tweak) {
   u3_noun sed = u3i_bytes(64, seed);
@@ -62,7 +76,7 @@ c3_o has_16_bit(c3_d sar_d[1024], c3_s star) {
 }
 
 static void
-_mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
+_mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, c3_w lif_w, c3_w rif_w) {
   uint8_t salt[32];
   memset(salt, 0, 32);
   salt[0] = 'b';
@@ -124,8 +138,8 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
   u3z(rin);
   c3_free(rin_c);
   
-  u3_noun kyz = u3nc(u3nc(1, u3i_bytes(65, ring)), u3_nul);
-  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), 0, kyz);
+  u3_noun kyz = u3nc(u3nc(lif_w, u3i_bytes(65, ring)), u3_nul);
+  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), rif_w, kyz);
   u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
   c3_c* fuw_c = u3r_string(fuw);
   printf("feed: %s\n", fuw_c);
@@ -140,7 +154,8 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s) {
 }
 
 static void
-_mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak) {
+_mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
+        uint8_t* tweak, c3_w lif_w, c3_w rif_w) {
   uint8_t salt[32];
   memset(salt, 0, 32);
   salt[0] = 'c';
@@ -205,8 +220,8 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len, uint8_t* tweak)
   u3z(ruw);
   c3_free(rin_c);
 
-  u3_noun kyz = u3nc(u3nc(1, rin), u3_nul);
-  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), 0, kyz);
+  u3_noun kyz = u3nc(u3nc(lif_w, rin), u3_nul);
+  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), rif_w, kyz);
   u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
   c3_c* fuw_c = u3r_string(fuw);
   printf("feed: %s\n", fuw_c);
@@ -273,19 +288,25 @@ main(c3_i   argc,
     {"suite-b",   no_argument,        0, 'b'},
     {"suite-c",   no_argument,        0, 'c'},
     {"tweak",     required_argument,  0, 't'},
+    {"life",      required_argument,  0, 'l'},
+    {"rift",      required_argument,  0, 'r'},
     {"prefix",    required_argument,  0, 'p'},
     {"any-star",  no_argument,        0, 'a'},
     {0, 0, 0, 0}  // End of options marker
   };
 
-  c3_w twe_w = 0;
+  c3_w  twe_w = 0;
   c3_c* twe_c = NULL;
   c3_y* twe_y = NULL;
   c3_c* pef_c = NULL;
   c3_d* sar_d = NULL;
-  c3_o any_o = c3n;
-  c3_o suite_b = c3n;
-  c3_o suite_c = c3n;
+  c3_o  any_o = c3n;
+  c3_o  suite_b = c3n;
+  c3_o  suite_c = c3n;
+  c3_c* lif_c = NULL;
+  c3_w  lif_w = 1;
+  c3_c* rif_c = NULL;
+  c3_w  rif_w = 0;
   
   c3_i opt_i;
   c3_i ind_i = 0;
@@ -314,6 +335,17 @@ main(c3_i   argc,
         twe_c = optarg;
         break;
       }
+
+      case 'l': {
+        lif_c = optarg;
+        break;
+      }
+
+      case 'r': {
+        rif_c = optarg;
+        break;
+      }
+
       case 'p': {
         pef_c = optarg;
         break;
@@ -345,6 +377,14 @@ main(c3_i   argc,
 
     twe_y = u3r_bytes_all(&twe_w, twe);
     u3z(twe);
+  }
+  
+  if ( NULL != lif_c ) {
+    _read_int(lif_c, &lif_w);
+  }
+
+  if ( NULL != rif_c ) {
+    _read_int(rif_c, &rif_w);
   }
 
   ind_i = optind;
@@ -415,8 +455,8 @@ main(c3_i   argc,
   }
 
   if ( c3y == suite_c ) {
-    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y);
+    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w);
   } else {
-    _mine_b(sar_d, pef_o, pef_s);
+    _mine_b(sar_d, pef_o, pef_s, lif_w, rif_w);
   }
 }
