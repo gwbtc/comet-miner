@@ -25,7 +25,7 @@ _read_int(const c3_c* str_c, c3_w* out_w)
 }
 
 u3_noun
-make_ring(uint8_t *seed, size_t tw_len, uint8_t *tweak) {
+c_ring(uint8_t *seed, size_t tw_len, uint8_t *tweak) {
   u3_noun sed = u3i_bytes(64, seed);
   u3_noun twe = u3i_bytes(tw_len, tweak);
 
@@ -212,7 +212,7 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
   u3z(sed);
   c3_free(sed_c);
   
-  u3_noun rin = make_ring(ring, tw_len, tweak);
+  u3_noun rin = c_ring(ring, tw_len, tweak);
 
   u3_noun ruw = u3dc("scot", c3__uw, u3k(rin));
   c3_c* rin_c = u3r_string(ruw);
