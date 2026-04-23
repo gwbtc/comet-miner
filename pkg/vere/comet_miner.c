@@ -75,8 +75,28 @@ c3_o has_16_bit(c3_d sar_d[1024], c3_s star) {
   return ((sar_d[star >> 6] & (1ULL << (star & 0x3f))) != 0) ? c3y : c3n;
 }
 
+static c3_w
+_nym_words(uint8_t comet[16]) {
+  // Count leading zero bits in 128-bit comet (comet[15] = MSB)
+  c3_w bits_w = 0;
+  for (c3_i i = 15; i >= 0; i--) {
+    if ( comet[i] == 0 ) {
+      bits_w += 8;
+    } else {
+      uint8_t b = comet[i];
+      while ( !(b & 0x80) ) {
+        bits_w++;
+        b <<= 1;
+      }
+      break;
+    }
+  }
+  return 12 - (bits_w / 11);
+}
+
 static void
-_mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, c3_w lif_w, c3_w rif_w) {
+_mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, c3_w lif_w, c3_w rif_w,
+        c3_w nyw_w, c3_o kep_o) {
   uint8_t salt[32];
   memset(salt, 0, 32);
   salt[0] = 'b';
@@ -115,47 +135,51 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, c3_w lif_w, c3_w rif_w) {
     if ( ( (NULL == sar_d) ||
            (c3y == has_16_bit(sar_d, sar_s)) ) &&
          ( (c3n == pef_o) ||
-           (pef_s == fep_s) ) ) {
+           (pef_s == fep_s) ) &&
+         ( (0 == nyw_w) ||
+           (_nym_words(comet) <= nyw_w) ) ) {
 
-      break;
-    }
-
-
-    if ( 0 == (tries % 10000) )
       printf("tries: %" PRIu64 "\n", tries);
+
+      u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
+      c3_c* sed_c = u3r_string(sed);
+      printf("seed: %s\n", sed_c);
+      u3z(sed);
+      c3_free(sed_c);
+
+      u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(65, ring));
+      c3_c* rin_c = u3r_string(rin);
+      printf("ring: %s\n", rin_c);
+      u3z(rin);
+      c3_free(rin_c);
+
+      u3_noun kyz = u3nc(u3nc(lif_w, u3i_bytes(65, ring)), u3_nul);
+      u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), rif_w, kyz);
+      u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
+      c3_c* fuw_c = u3r_string(fuw);
+      printf("feed: %s\n", fuw_c);
+      u3z(fuw);
+      c3_free(fuw_c);
+
+      u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
+      c3_c* com_c = u3r_string(com);
+      printf("comet: %s\n\n", com_c);
+      u3z(com);
+      c3_free(com_c);
+
+      if ( c3n == kep_o ) {
+        break;
+      }
+    } else if ( 0 == (tries % 10000) ) {
+      printf("tries: %" PRIu64 "\n", tries);
+    }
   }
-  printf("tries: %" PRIu64 "\n", tries);
-
-  u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
-  c3_c* sed_c = u3r_string(sed);
-  printf("seed: %s\n", sed_c);
-  u3z(sed);
-  c3_free(sed_c);
-
-  u3_noun rin = u3dc("scot", c3__uw, u3i_bytes(65, ring));
-  c3_c* rin_c = u3r_string(rin);
-  printf("ring: %s\n", rin_c);
-  u3z(rin);
-  c3_free(rin_c);
-  
-  u3_noun kyz = u3nc(u3nc(lif_w, u3i_bytes(65, ring)), u3_nul);
-  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), rif_w, kyz);
-  u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
-  c3_c* fuw_c = u3r_string(fuw);
-  printf("feed: %s\n", fuw_c);
-  u3z(fuw);
-  c3_free(fuw_c);
-
-  u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
-  c3_c* com_c = u3r_string(com);
-  printf("comet: %s\n", com_c);
-  u3z(com);
-  c3_free(com_c);
 }
 
 static void
 _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
-        uint8_t* tweak, c3_w lif_w, c3_w rif_w) {
+        uint8_t* tweak, c3_w lif_w, c3_w rif_w, c3_o nem_o, c3_w nyw_w,
+        c3_o kep_o) {
   uint8_t salt[32];
   memset(salt, 0, 32);
   salt[0] = 'c';
@@ -197,42 +221,55 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
     if ( ( (NULL == sar_d) ||
            (c3y == has_16_bit(sar_d, sar_s)) ) &&
          ( (c3n == pef_o) ||
-           (pef_s == fep_s) ) ) {
-      break;
-    }
+           (pef_s == fep_s) ) &&
+         ( (0 == nyw_w) ||
+           (_nym_words(comet) <= nyw_w) ) ) {
 
-    if ( 0 == (tries % 10000) )
       printf("tries: %" PRIu64 "\n", tries);
+
+      u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
+      c3_c* sed_c = u3r_string(sed);
+      printf("seed: %s\n", sed_c);
+      u3z(sed);
+      c3_free(sed_c);
+
+      u3_noun rin = c_ring(ring, tw_len, tweak);
+
+      u3_noun ruw = u3dc("scot", c3__uw, u3k(rin));
+      c3_c* rin_c = u3r_string(ruw);
+      printf("ring: %s\n", rin_c);
+      u3z(ruw);
+      c3_free(rin_c);
+
+      u3_noun kyz = u3nc(u3nc(lif_w, rin), u3_nul);
+      u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), rif_w, kyz);
+      u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
+      c3_c* fuw_c = u3r_string(fuw);
+      printf("feed: %s\n", fuw_c);
+      u3z(fuw);
+      c3_free(fuw_c);
+
+      if ( c3y == nem_o ) {
+        u3_noun hex = u3dc("scot", c3__x, u3i_bytes(16, comet));
+        c3_c* hex_c = u3r_string(hex);
+        printf("hex: %s\n", hex_c);
+        u3z(hex);
+        c3_free(hex_c);
+      }
+
+      u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
+      c3_c* com_c = u3r_string(com);
+      printf("comet: %s\n\n", com_c);
+      u3z(com);
+      c3_free(com_c);
+
+      if ( c3n == kep_o ) {
+        break;
+      }
+    } else if ( 0 == (tries % 10000) ) {
+      printf("tries: %" PRIu64 "\n", tries);
+    }
   }
-  printf("tries: %" PRIu64 "\n", tries);
-
-  u3_noun sed = u3dc("scot", c3__uw, u3i_bytes(64, seed));
-  c3_c* sed_c = u3r_string(sed);
-  printf("seed: %s\n", sed_c);
-  u3z(sed);
-  c3_free(sed_c);
-  
-  u3_noun rin = c_ring(ring, tw_len, tweak);
-
-  u3_noun ruw = u3dc("scot", c3__uw, u3k(rin));
-  c3_c* rin_c = u3r_string(ruw);
-  printf("ring: %s\n", rin_c);
-  u3z(ruw);
-  c3_free(rin_c);
-
-  u3_noun kyz = u3nc(u3nc(lif_w, rin), u3_nul);
-  u3_noun fed = u3nq(u3nc(2, u3_nul), u3i_bytes(16, comet), rif_w, kyz);
-  u3_noun fuw = u3dc("scot", c3__uw, u3ke_jam(fed));
-  c3_c* fuw_c = u3r_string(fuw);
-  printf("feed: %s\n", fuw_c);
-  u3z(fuw);
-  c3_free(fuw_c);
-
-  u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
-  c3_c* com_c = u3r_string(com);
-  printf("comet: %s\n", com_c);
-  u3z(com);
-  c3_free(com_c);
 }
 
 
@@ -268,7 +305,7 @@ static void _print_help(c3_c* name) {
   printf("  -h, --help           Show this help message and exit\n");
   printf("  -b                   Mine a crypto suite B comet\n");
   printf("  -c                   Mine a crypto suite C comet\n");
-  printf("  --no-stars           Mine under any star\n");
+  printf("  -a, --any-star       Mine under any star\n");
   
   printf("\nEXAMPLES:\n");
   printf("  %s --help\n", name);
@@ -292,7 +329,10 @@ main(c3_i   argc,
     {"rift",      required_argument,  0, 'r'},
     {"prefix",    required_argument,  0, 'p'},
     {"any-star",  no_argument,        0, 'a'},
-    {0, 0, 0, 0}  // End of options marker
+    {"mnemonym",    no_argument,        0, 'm'},
+    {"nym-words",   required_argument,  0, 'n'},
+    {"keep-mining", no_argument,        0, 'k'},
+    {0, 0, 0, 0}
   };
 
   c3_w  twe_w = 0;
@@ -307,12 +347,16 @@ main(c3_i   argc,
   c3_w  lif_w = 1;
   c3_c* rif_c = NULL;
   c3_w  rif_w = 0;
+  c3_o  nem_o = c3n;
+  c3_c* nyw_c = NULL;
+  c3_w  nyw_w = 0;
+  c3_o  kep_o = c3n;
   
   c3_i opt_i;
   c3_i ind_i = 0;
   
   // Parse command line arguments
-  while ((opt_i = getopt_long(argc, argv, "hbctp:a", opt_u, &ind_i)) != -1) {
+  while ((opt_i = getopt_long(argc, argv, "hbctp:amn:k", opt_u, &ind_i)) != -1) {
     switch (opt_i) {
       case 'h': {
         _print_help(argv[0]);
@@ -351,6 +395,21 @@ main(c3_i   argc,
         break;
       }
 
+      case 'm': {
+        nem_o = c3y;
+        break;
+      }
+
+      case 'n': {
+        nyw_c = optarg;
+        break;
+      }
+
+      case 'k': {
+        kep_o = c3y;
+        break;
+      }
+
       default:
         fprintf(stderr, "Unexpected option: %c\n", opt_i);
         exit(EXIT_FAILURE);
@@ -359,6 +418,11 @@ main(c3_i   argc,
 
   if ( suite_b == suite_c ) {
     fprintf(stderr, "Must choose exactly one of -b (--suite-b) or -c (--suite-c)\n");
+    exit(EXIT_FAILURE);
+  }
+
+  if ( (c3y == nem_o) && (c3y == suite_b) ) {
+    fprintf(stderr, "--mnemonym requires suite C (-c)\n");
     exit(EXIT_FAILURE);
   }
 
@@ -385,6 +449,14 @@ main(c3_i   argc,
 
   if ( NULL != rif_c ) {
     _read_int(rif_c, &rif_w);
+  }
+
+  if ( NULL != nyw_c ) {
+    _read_int(nyw_c, &nyw_w);
+    if ( nyw_w < 1 || nyw_w > 12 ) {
+      fprintf(stderr, "--nym-words must be between 1 and 12\n");
+      exit(EXIT_FAILURE);
+    }
   }
 
   ind_i = optind;
@@ -455,8 +527,8 @@ main(c3_i   argc,
   }
 
   if ( c3y == suite_c ) {
-    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w);
+    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w, nem_o, nyw_w, kep_o);
   } else {
-    _mine_b(sar_d, pef_o, pef_s, lif_w, rif_w);
+    _mine_b(sar_d, pef_o, pef_s, lif_w, rif_w, nyw_w, kep_o);
   }
 }
