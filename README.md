@@ -1,45 +1,99 @@
-# Urbit Runtime
+# Comet Miner
 
-[Urbit][urbit] is a personal server stack built from scratch. This repository
-contains [Urbit's runtime environment][vere], the lowest layer of the Urbit
-stack, which includes the Nock virtual machine, I/O drivers, event log, and
-snapshotting system.
-
-## Getting Started
-
-If you've never used Urbit before, head over [here](get-on-urbit) to get on
-Urbit.
-
-For a high-level overview of the salient aspects of Urbit's architecture, visit
-[docs.urbit.org][docs].
-
-## Packages
-
-Urbit's runtime is broken down into a few separate layers, each of which is
-defined in its own package:
-
-- [`pkg/c3`](pkg/c3): A set of basic utilities for writing Urbit's style of C.
-- [`pkg/ent`](pkg/ent): A cross-platform wrapper for `getentropy(2)`.
-- [`pkg/ur`](pkg/ur): An implementation of [jam][jam] and [cue][cue], Urbit's
-  bitwise noun serialization and deserialization algorithms, respectively.
-- [`pkg/noun`](pkg/noun): The Nock virtual machine and snapshotting system.
-- [`pkg/vere`](pkg/vere): The I/O drivers, event log, and main event loop.
-
+This repository contains Groundwire's standalone comet miner. It can mine Urbit comets (using either Urbit's crypto suite B or C) while filtering by parent star, comet prefix, or mnemonym length. Suite C results can also be printed as
+[mnemonyms](https://github.com/gwbtc/mnemonyms).
 
 ## Build
 
-See [INSTALL.md](INSTALL.md).
+The build requires Zig 0.15.2:
 
-## Contributing
+```sh
+zig build -Doptimize=ReleaseFast -Dprogram=comet_miner
+```
 
-Contributions of any form are more than welcome. Please take a look at our
-[contributing guidelines][contributing] for details on our git practices, coding
-styles, how we manage issues, and so on.
+The native binary is written beneath `zig-out` in a target-specific directory.
+For example, an Apple Silicon macOS build produces:
 
-[docs]: https://docs.urbit.org
-[contributing]: https://github.com/urbit/urbit/blob/master/CONTRIBUTING.md
-[cue]: https://docs.urbit.org/hoon/stdlib/2p#cue
-[get-on-urbit]: https://docs.urbit.org/get-on-urbit
-[jam]: https://docs.urbit.org/hoon/stdlib/2p#jam
-[urbit]: https://urbit.org
-[vere]: https://docs.urbit.org/build-on-urbit/runtime
+```text
+zig-out/aarch64-macos-none/comet_miner
+```
+## Usage
+
+Exactly one crypto suite must be selected:
+
+```text
+comet_miner (-b | -c) [options] [star ...]
+```
+
+Each positional `star` is a six-letter Urbit star name without the leading
+`~`, such as `sampel`. Multiple stars may be supplied. Use `--any-star`
+instead when the result may fall under any star; this cannot be combined with
+positional stars.
+
+### Options
+
+| Option | Meaning |
+| --- | --- |
+| `-h`, `--help` | Print command-line help and exit. |
+| `-b`, `--suite-b` | Mine a crypto suite B comet. Exactly one suite is required. |
+| `-c`, `--suite-c` | Mine a crypto suite C comet. Exactly one suite is required. |
+| `-t ATOM`, `--tweak ATOM` | Apply the given Hoon atom as the suite C tweak. This is incompatible with suite B. |
+| `-l N`, `--life N` | Set the life included in the generated feed. The default is `1`. |
+| `-r N`, `--rift N` | Set the rift included in the generated feed. The default is `0`. |
+| `-a`, `--any-star` | Mine under any parent star. Do not supply positional stars with this option. |
+| `-m`, `--mnemonym` | For suite C, print the comet's mnemonym in addition to its `@p`. |
+| `-n N`, `--nym-words N` | Only accept comets whose nym has at most `N` words. `N` must be between 1 and 12. |
+| `-k`, `--keep-mining` | Continue mining and printing instead of stopping after the first valid result. |
+
+The miner always prints the number of attempts, seed, ring, feed, and comet for
+each match. `--mnemonym` adds a `mnemonym:` line.
+
+Short options that take values may be joined to their value or separated by a
+space. Long options use a separate value or `=`.
+
+## Examples
+
+In the usage examples below, `COMET_MINER` is the path produced for your target binary:
+
+```sh
+COMET_MINER=./zig-out/aarch64-macos-none/comet_miner
+```
+
+Mine the first suite C comet under any star:
+
+```sh
+$COMET_MINER -c --any-star
+```
+
+Mine a suite C comet, print its nym, and require at most 10 words:
+
+```sh
+$COMET_MINER -c --any-star --mnemonym --nym-words 10
+```
+
+Mine under either `sampel` or `palnet` with a specific life and rift:
+
+```sh
+$COMET_MINER -c --life 2 --rift 1 sampel palnet
+```
+
+Apply a suite C tweak, which must be a Hoon atom:
+
+```sh
+$COMET_MINER -c --any-star --tweak 0x1234
+```
+
+```sh
+$COMET_MINER -c --any-star --tweak "'foobar'"
+```
+
+```sh
+$COMET_MINER -c --any-star --tweak "(rap 3 ~[%foo %bar])"
+```
+
+Short-name equivalents are also accepted:
+
+```sh
+$COMET_MINER -c -a -m -n 10
+```
+

@@ -8,6 +8,8 @@
 #include "noun.h"
 #include "ur/ur.h"
 #include "serial.h"
+#include "mnemonyms.h"
+#include "mnemonym_english.h"
 #include <getopt.h>
 
 void
@@ -92,6 +94,33 @@ _nym_words(uint8_t comet[16]) {
     }
   }
   return 12 - (bits_w / 11);
+}
+
+static void
+_print_mnemonym(uint8_t comet[16]) {
+  uint8_t entropy[16];
+  char nym[256];
+  mnemonym ctx;
+
+  // Urbit atoms store bytes least-significant first; mnemonyms are big-endian.
+  for (c3_w i_w = 0; i_w < 16; i_w++) {
+    entropy[i_w] = comet[15 - i_w];
+  }
+
+  // A nym is "false" unless it's verified from onchain data.
+  mnemonym_status status = mnemonym_init(
+      &ctx, false, 128, mnemonym_english_wordlist,
+      MNEMONYMS_WORDLIST_LENGTH);
+  if ( MNEMONYMS_OK == status ) {
+    status = mnemonym_to_nym(&ctx, entropy, sizeof(entropy), nym,
+                             sizeof(nym), NULL);
+  }
+  if ( MNEMONYMS_OK != status ) {
+    fprintf(stderr, "failed to encode mnemonym: %s\n",
+            mnemonym_status_string(status));
+    exit(EXIT_FAILURE);
+  }
+  printf("mnemonym: %s\n", nym);
 }
 
 static void
@@ -250,11 +279,7 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
       c3_free(fuw_c);
 
       if ( c3y == nem_o ) {
-        u3_noun hex = u3dc("scot", c3__x, u3i_bytes(16, comet));
-        c3_c* hex_c = u3r_string(hex);
-        printf("hex: %s\n", hex_c);
-        u3z(hex);
-        c3_free(hex_c);
+        _print_mnemonym(comet);
       }
 
       u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
@@ -306,6 +331,9 @@ static void _print_help(c3_c* name) {
   printf("  -b                   Mine a crypto suite B comet\n");
   printf("  -c                   Mine a crypto suite C comet\n");
   printf("  -a, --any-star       Mine under any star\n");
+  printf("  -m, --mnemonym       Print the suite C comet as a two-dot mnemonym\n");
+  printf("  -n, --nym-words N    Mine a mnemonym of at most N words (1-12)\n");
+  printf("  -k, --keep-mining    Continue after finding a matching comet\n");
   
   printf("\nEXAMPLES:\n");
   printf("  %s --help\n", name);
@@ -356,7 +384,7 @@ main(c3_i   argc,
   c3_i ind_i = 0;
   
   // Parse command line arguments
-  while ((opt_i = getopt_long(argc, argv, "hbctp:amn:k", opt_u, &ind_i)) != -1) {
+  while ((opt_i = getopt_long(argc, argv, "hbct:l:r:p:amn:k", opt_u, &ind_i)) != -1) {
     switch (opt_i) {
       case 'h': {
         _print_help(argv[0]);
