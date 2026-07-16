@@ -7,10 +7,9 @@ pub fn build(b: *std.Build) void {
     const copts: []const []const u8 =
         b.option([]const []const u8, "copt", "") orelse &.{};
 
-    const pkg_c3 = b.addStaticLibrary(.{
+    const pkg_c3 = b.addLibrary(.{
         .name = "c3",
-        .target = target,
-        .optimize = optimize,
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize }),
     });
 
     if (target.result.os.tag.isDarwin() and !target.query.isNative()) {

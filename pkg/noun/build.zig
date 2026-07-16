@@ -8,10 +8,9 @@ pub fn build(b: *std.Build) !void {
     const copts: []const []const u8 =
         b.option([]const []const u8, "copt", "") orelse &.{};
 
-    const pkg_noun = b.addStaticLibrary(.{
+    const pkg_noun = b.addLibrary(.{
         .name = "noun",
-        .target = target,
-        .optimize = optimize,
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize }),
     });
 
     if (target.result.os.tag.isDarwin() and !target.query.isNative()) {
@@ -136,7 +135,7 @@ pub fn build(b: *std.Build) !void {
     if (t.os.tag == .linux)
         pkg_noun.addIncludePath(b.path("platform/linux"));
 
-    var flags = std.ArrayList([]const u8).init(b.allocator);
+    var flags = std.array_list.Managed([]const u8).init(b.allocator);
     defer flags.deinit();
     try flags.appendSlice(&.{
         // "-pedantic",

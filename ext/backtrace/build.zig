@@ -10,17 +10,16 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const lib = b.addStaticLibrary(.{
+    const lib = b.addLibrary(.{
         .name = "backtrace",
-        .target = target,
-        .optimize = optimize,
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize }),
     });
 
     lib.linkLibC();
 
     const config_h = b.addConfigHeader(.{
         .style = .{
-            .autoconf = dep_c.path("config.h.in"),
+            .autoconf_undef = dep_c.path("config.h.in"),
         },
         .include_path = "config.h",
     }, .{

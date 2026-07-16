@@ -12,10 +12,9 @@ pub fn build(b: *std.Build) !void {
     const version = b.option([]const u8, "version", "") orelse
         @panic("Missing required option: version");
 
-    const pkg_vere = b.addStaticLibrary(.{
+    const pkg_vere = b.addLibrary(.{
         .name = "vere",
-        .target = target,
-        .optimize = optimize,
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize }),
     });
 
     if (target.result.os.tag.isDarwin() and !target.query.isNative()) {
@@ -105,7 +104,7 @@ pub fn build(b: *std.Build) !void {
     });
 
     const pace_h = b.addWriteFile("pace.h", blk: {
-        var output = std.ArrayList(u8).init(b.allocator);
+        var output = std.array_list.Managed(u8).init(b.allocator);
         defer output.deinit();
 
         try output.appendSlice(b.fmt(
@@ -120,7 +119,7 @@ pub fn build(b: *std.Build) !void {
     });
 
     const version_h = b.addWriteFile("version.h", blk: {
-        var output = std.ArrayList(u8).init(b.allocator);
+        var output = std.array_list.Managed(u8).init(b.allocator);
         defer output.deinit();
 
         try output.appendSlice(b.fmt(
@@ -158,7 +157,7 @@ pub fn build(b: *std.Build) !void {
     pkg_vere.linkLibrary(pkg_noun.artifact("noun"));
     pkg_vere.linkLibC();
 
-    var files = std.ArrayList([]const u8).init(b.allocator);
+    var files = std.array_list.Managed([]const u8).init(b.allocator);
     defer files.deinit();
     try files.appendSlice(&c_source_files);
     if (t.os.tag == .macos) {
@@ -175,7 +174,7 @@ pub fn build(b: *std.Build) !void {
         });
     }
 
-    var flags = std.ArrayList([]const u8).init(b.allocator);
+    var flags = std.array_list.Managed([]const u8).init(b.allocator);
     defer flags.deinit();
     try flags.appendSlice(&.{
         "-std=gnu23",

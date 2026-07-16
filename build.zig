@@ -118,22 +118,12 @@ pub fn build(b: *std.Build) !void {
     else
         false;
 
-    // Parse short git rev
-    var file = try std.fs.cwd().openFile(".git/logs/HEAD", .{});
-    defer file.close();
-    var buf_reader = std.io.bufferedReader(file.reader());
-    var in_stream = buf_reader.reader();
-    var buf: [1024]u8 = undefined;
-    var last_line: [1024]u8 = undefined;
-    while (try in_stream.readUntilDelimiterOrEof(&buf, '\n')) |line| {
-        if (line.len > 0)
-            last_line = buf;
-    }
-    const git_rev = buf[41..51];
+    const git_rev_cmd = b.run(&.{ "git", "rev-parse", "--short=10", "HEAD" });
+    const git_rev = std.mem.trim(u8, git_rev_cmd, &std.ascii.whitespace);
 
     // Binary version
     const version = if (!release)
-        VERSION ++ "-" ++ git_rev
+        b.fmt("{s}-{s}", .{ VERSION, git_rev })
     else
         VERSION;
 
@@ -189,7 +179,7 @@ fn buildBinary(
     // TODO: Propagate these to all 3rd party dependencies
     //
 
-    var global_flags = std.ArrayList([]const u8).init(b.allocator);
+    var global_flags = std.array_list.Managed([]const u8).init(b.allocator);
     defer global_flags.deinit();
 
     try global_flags.appendSlice(cfg.flags);
@@ -230,7 +220,7 @@ fn buildBinary(
     //  C Opts for Urbit PKGs And Binary
     //
 
-    var urbit_flags = std.ArrayList([]const u8).init(b.allocator);
+    var urbit_flags = std.array_list.Managed([]const u8).init(b.allocator);
     defer urbit_flags.deinit();
 
     try urbit_flags.appendSlice(global_flags.items);
@@ -386,11 +376,10 @@ fn buildBinary(
     // Build Artifact
     //
 
-    const urbit = b.addExecutable(.{
-        .name = cfg.binary_name,
+    const urbit = b.addExecutable(.{ .name = cfg.binary_name, .root_module = b.createModule(.{
         .target = target,
         .optimize = optimize,
-    });
+    }) });
     urbit.stack_size = 0;
 
     const target_query: std.Target.Query = .{
@@ -476,6 +465,14 @@ fn buildBinary(
         },
         .flags = urbit_flags.items,
     });
+    if (cfg.program == .comet_miner) {
+        urbit.addIncludePath(b.path("pkg/mnemonyms"));
+        urbit.addCSourceFiles(.{
+            .root = b.path("pkg/mnemonyms"),
+            .files = &.{"mnemonyms.c"},
+            .flags = urbit_flags.items,
+        });
+    }
 
     // CI needs generated version.h so we install libvere as a quick fix
     const vere_install = b.addInstallArtifact(pkg_vere.artifact("vere"), .{});
@@ -597,11 +594,10 @@ fn buildBinary(
         for (tests) |tst| {
             const test_step =
                 b.step(tst.name, b.fmt("Build & run: {s}", .{tst.file}));
-            const test_exe = b.addExecutable(.{
-                .name = tst.name,
+            const test_exe = b.addExecutable(.{ .name = tst.name, .root_module = b.createModule(.{
                 .target = target,
                 .optimize = optimize,
-            });
+            }) });
 
             if (t.os.tag.isDarwin() and !target.query.isNative()) {
                 const macos_sdk = b.lazyDependency("macos_sdk", .{
