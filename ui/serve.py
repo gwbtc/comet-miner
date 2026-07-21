@@ -209,6 +209,17 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(nym_words, int) or not 1 <= nym_words <= 12:
                 return self._json({"error": "nymWords must be 1-12"}, 400)
             cmd += ["-n", str(nym_words)]
+        tweak = req.get("tweak")
+        if tweak:
+            # A Hoon atom expression, e.g. 0x6cc1.62e0.34dc or 'foobar';
+            # passed as a single argv entry, never through a shell.
+            if (
+                not isinstance(tweak, str)
+                or len(tweak) > 4000
+                or any(ord(c) < 32 for c in tweak)
+            ):
+                return self._json({"error": "bad tweak"}, 400)
+            cmd += ["-t", tweak]
         if req.get("keepMining"):
             cmd.append("-k")
         for spec in req.get("vanity") or []:

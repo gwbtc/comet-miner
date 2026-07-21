@@ -93,6 +93,14 @@
       </label>
       <label><input type="checkbox" id="keepMining" checked> keep mining</label>
     </div>
+    <div class="row">
+      <label>tweak <input id="tweak" class="mono" size="26" spellcheck="false"
+        placeholder="0x6cc1.62e0.34dc (optional)"></label>
+      <span class="hint">Hoon atom anchoring the key to an on-chain reference
+        (e.g. the inscription sat ordinal): <span class="mono">0x...</span> hex,
+        <span class="mono">1.913.084</span> dot-grouped decimal, or
+        <span class="mono">'text'</span></span>
+    </div>
     <div id="starInfo" class="hint"></div>
   </section>
 
@@ -172,7 +180,7 @@ async function init() {
   dl.innerHTML = META.words.map((w) => `<option value="${w}">`).join("");
   const sel = $("nymWords");
   for (let n = 1; n <= 12; n++) sel.insertAdjacentHTML("beforeend", `<option>${n}</option>`);
-  for (const id of ["anyStar", "stars", "nymWords", "keepMining"])
+  for (const id of ["anyStar", "stars", "nymWords", "keepMining", "tweak"])
     $(id).addEventListener("input", refresh);
   $("rhymeQ").addEventListener("input", rhymeHelper);
   $("aqQ").addEventListener("input", aqHelper);
@@ -318,6 +326,8 @@ function buildCmd() {
   const cmd = ["comet_miner", "-c", "-m"];
   if ($("anyStar").checked) cmd.push("-a");
   if ($("nymWords").value) cmd.push("-n", $("nymWords").value);
+  const tweak = $("tweak").value.trim();
+  if (tweak) cmd.push("-t", /['\s()[\]~]/.test(tweak) ? `"${tweak}"` : tweak);
   if ($("keepMining").checked) cmd.push("-k");
   for (const p of preds) { const s = predSpec(p); if (s) cmd.push("-V", s); }
   if (!$("anyStar").checked) cmd.push(...currentStars());
@@ -333,6 +343,7 @@ async function start() {
     stars: currentStars(),
     nymWords: $("nymWords").value ? parseInt($("nymWords").value, 10) : null,
     keepMining: $("keepMining").checked,
+    tweak: $("tweak").value.trim() || null,
     vanity: preds.map(predSpec).filter(Boolean),
   };
   const res = await fetch("/start", { method: "POST", body: JSON.stringify(body) });

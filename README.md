@@ -143,6 +143,10 @@ python3 ui/serve.py            # http://127.0.0.1:8177/
 It autodetects the newest binary under `zig-out/` (or takes `--miner
 PATH`), builds the predicate specs interactively, previews the exact
 command, warns about star/word combinations that are impossible, streams
-results, and includes rhyme-group and AQ lookup helpers. Stdlib Python
+results, and includes rhyme-group and AQ lookup helpers. A tweak field
+passes `-t`, so attestation-anchored (tweaked) comets can be
+vanity-mined the same way; note the tweak is a Hoon atom (`0x...`,
+`1.913.084`-style decimal, or `'text'` — a bare run of digits is not
+valid Hoon). Stdlib Python
 only; it binds to localhost.
 
