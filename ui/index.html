@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vanity nym miner</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --edge: #30363d; --ink: #e6edf3;
+    --dim: #8b949e; --accent: #d2a8ff; --good: #7ee787; --bad: #ffa198;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1rem 4rem; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 .2rem; }
+  h1 .dots { color: var(--accent); }
+  .sub { color: var(--dim); margin-bottom: 1.5rem; }
+  section {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 8px;
+    padding: 1rem 1.2rem; margin-bottom: 1rem;
+  }
+  section h2 {
+    font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--dim); margin: 0 0 .8rem;
+  }
+  label { color: var(--dim); font-size: .85rem; }
+  input, select, button {
+    background: #0d1117; color: var(--ink); border: 1px solid var(--edge);
+    border-radius: 6px; padding: .35rem .55rem; font: inherit;
+  }
+  input:focus, select:focus { outline: 1px solid var(--accent); }
+  input.bad { border-color: var(--bad); }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #0d1117; font-weight: 600; border: none; padding: .45rem 1.2rem; }
+  button.primary:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: .6rem; }
+  .pred { border: 1px solid var(--edge); border-radius: 6px; padding: .5rem .7rem; margin-bottom: .5rem; }
+  .pred .warn { color: var(--bad); font-size: .8rem; margin-top: .3rem; }
+  .pred .note { color: var(--dim); font-size: .8rem; margin-top: .3rem; }
+  .x { border: none; background: none; color: var(--dim); font-size: 1rem; padding: 0 .3rem; }
+  .x:hover { color: var(--bad); }
+  code, .mono { font-family: var(--mono); font-size: .85rem; }
+  #cmd {
+    background: #010409; border: 1px solid var(--edge); border-radius: 6px;
+    padding: .6rem .8rem; overflow-x: auto; white-space: nowrap; color: var(--good);
+  }
+  #status { color: var(--dim); }
+  #status .mining { color: var(--accent); }
+  .result {
+    border: 1px solid var(--edge); border-left: 3px solid var(--good);
+    border-radius: 6px; padding: .7rem .9rem; margin-bottom: .6rem;
+  }
+  .result .nym { font-family: var(--mono); font-size: 1.02rem; color: var(--good); word-break: break-all; }
+  .result .comet { font-family: var(--mono); color: var(--dim); word-break: break-all; margin-top: .2rem; }
+  .result details { margin-top: .4rem; }
+  .result summary { color: var(--dim); font-size: .8rem; cursor: pointer; }
+  .result pre { white-space: pre-wrap; word-break: break-all; font-size: .75rem; color: var(--dim); }
+  .chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+  .chip {
+    font-family: var(--mono); font-size: .8rem; border: 1px solid var(--edge);
+    border-radius: 999px; padding: .1rem .55rem; cursor: pointer; color: var(--ink);
+    background: none;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .hint { color: var(--dim); font-size: .82rem; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .err { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="dots">..</span>vanity nym miner</h1>
+  <div class="sub">mine suite&nbsp;C comets whose mnemonyms satisfy vanity predicates</div>
+
+  <section>
+    <h2>where</h2>
+    <div class="row">
+      <label><input type="checkbox" id="anyStar"> any star</label>
+      <span id="starBox">
+        <label>stars <input id="stars" class="mono" value="daplyd" size="24"
+          placeholder="daplyd litzod ..." spellcheck="false"></label>
+      </span>
+      <label>max words
+        <select id="nymWords">
+          <option value="">any</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="keepMining" checked> keep mining</label>
+    </div>
+    <div id="starInfo" class="hint"></div>
+  </section>
+
+  <section>
+    <h2>vanity predicates</h2>
+    <div id="preds"></div>
+    <div class="row">
+      <button onclick="addPred('word')">+ word at position</button>
+      <button onclick="addPred('rhyme')">+ rhyme</button>
+      <button onclick="addPred('aq')">+ AQ sum</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>command</h2>
+    <div id="cmd" class="mono"></div>
+    <div class="row" style="margin-top:.8rem">
+      <button class="primary" id="startBtn" onclick="start()">mine</button>
+      <button id="stopBtn" onclick="stop()" disabled>stop</button>
+      <span id="status"></span>
+    </div>
+    <div id="serverErr" class="err"></div>
+  </section>
+
+  <section>
+    <h2>results</h2>
+    <div id="results"><span class="hint">nothing yet</span></div>
+  </section>
+
+  <section>
+    <h2>helpers</h2>
+    <div class="cols">
+      <div>
+        <label>rhymes with <input id="rhymeQ" class="mono" size="12" spellcheck="false"></label>
+        <div id="rhymeOut" class="chips"></div>
+      </div>
+      <div>
+        <label>AQ of <input id="aqQ" class="mono" size="16" spellcheck="false"
+          placeholder="word or phrase"></label>
+        <span id="aqOut" class="mono"></span>
+        <div style="margin-top:.5rem">
+          <label>words with AQ <input id="aqFind" size="5" class="mono"></label>
+          <div id="aqFindOut" class="chips"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<datalist id="wordlist"></datalist>
+
+<script>
+"use strict";
+/* Urbit @p syllables; a star's number is prefix*256 + suffix. */
+const PRE = "dozmarbinwansamlitsighidfidlissogdirwacsabwissibrigsoldopmodfoglidhopdardorlorhodfolrintogsilmirholpaslacrovlivdalsatlibtabhanticpidtorbolfosdotlosdilforpilramtirwintadbicdifrocwidbisdasmidloprilnardapmolsanlocnovsitnidtipsicropwitnatpanminritpodmottamtolsavposnapnopsomfinfonbanmorworsipronnorbotwicsocwatdolmagpicdavbidbaltimtasmalligsivtagpadsaldivdactansidfabtarmonranniswolmispallasdismaprabtobrollatlonnodnavfignomnibpagsopralbilhaddocridmocpacravripfaltodtiltinhapmicfanpattaclabmogsimsonpinlomrictapfirhasbosbatpochactidhavsaplindibhosdabbitbarracparloddosbortochilmactomdigfilfasmithobharmighinradmashalraglagfadtopmophabnilnosmilfopfamdatnoldinhatnacrisfotribhocnimlarfitwalrapsarnalmoslandondanladdovrivbacpollaptalpitnambonrostonfodponsovnocsorlavmatmipfip";
+const SUF = "zodnecbudwessevpersutletfulpensytdurwepserwylsunrypsyxdyrnuphebpeglupdepdysputlughecryttyvsydnexlunmeplutseppesdelsulpedtemledtulmetwenbynhexfebpyldulhetmevruttylwydtepbesdexsefwycburderneppurrysrebdennutsubpetrulsynregtydsupsemwynrecmegnetsecmulnymtevwebsummutnyxrextebfushepbenmuswyxsymselrucdecwexsyrwetdylmynmesdetbetbeltuxtugmyrpelsyptermebsetdutdegtexsurfeltudnuxruxrenwytnubmedlytdusnebrumtynseglyxpunresredfunrevrefmectedrusbexlebduxrynnumpyxrygryxfeptyrtustyclegnemfermertenlusnussyltecmexpubrymtucfyllepdebbermughuttunbylsudpemdevlurdefbusbeprunmelpexdytbyttyplevmylwedducfurfexnulluclennerlexrupnedlecrydlydfenwelnydhusrelrudneshesfetdesretdunlernyrsebhulrylludremlysfynwerrycsugnysnyllyndyndemluxfedsedbecmunlyrtesmudnytbyrsenwegfyrmurtelreptegpecnelnevfes";
+
+function sylIndex(tab, syl) {
+  for (let i = 0; i < 256; i++) if (tab.substr(i * 3, 3) === syl) return i;
+  return -1;
+}
+function starValue(name) {
+  if (!/^[a-z]{6}$/.test(name)) return null;
+  const p = sylIndex(PRE, name.slice(0, 3)), s = sylIndex(SUF, name.slice(3));
+  return (p < 0 || s < 0) ? null : p * 256 + s;
+}
+
+let META = null;          // {words, aq, rhyme, defaultStar}
+let preds = [];           // [{type, ...fields}]
+let mining = false;
+
+const $ = (id) => document.getElementById(id);
+
+async function init() {
+  META = await (await fetch("/meta")).json();
+  const dl = $("wordlist");
+  dl.innerHTML = META.words.map((w) => `<option value="${w}">`).join("");
+  const sel = $("nymWords");
+  for (let n = 1; n <= 12; n++) sel.insertAdjacentHTML("beforeend", `<option>${n}</option>`);
+  for (const id of ["anyStar", "stars", "nymWords", "keepMining"])
+    $(id).addEventListener("input", refresh);
+  $("rhymeQ").addEventListener("input", rhymeHelper);
+  $("aqQ").addEventListener("input", aqHelper);
+  $("aqFind").addEventListener("input", aqFindHelper);
+  addPred("word");
+  refresh();
+  setInterval(poll, 500);
+}
+
+/* Predicates */
+
+const POS_LABELS = () => {
+  let opts = "";
+  for (let n = 1; n <= 12; n++) opts += `<option value="${n}">${n}${n === 1 ? " (first)" : ""}</option>`;
+  for (let n = -1; n >= -12; n--) opts += `<option value="${n}">${n}${n === -1 ? " (last)" : ""}</option>`;
+  return opts;
+};
+
+function addPred(type) {
+  const p = { type, pos: type === "word" ? "-1" : "", word: "", positions: type === "rhyme" ? "1,2" : "", value: "" };
+  preds.push(p);
+  renderPreds();
+}
+function delPred(i) { preds.splice(i, 1); renderPreds(); }
+
+function renderPreds() {
+  const box = $("preds");
+  box.innerHTML = "";
+  preds.forEach((p, i) => {
+    const div = document.createElement("div");
+    div.className = "pred";
+    if (p.type === "word") {
+      div.innerHTML = `<div class="row">
+        <b>word</b> at <select data-f="pos">${POS_LABELS()}</select> is
+        <input data-f="word" class="mono" list="wordlist" size="14" spellcheck="false" value="${p.word}">
+        <span class="hint" data-f="aqhint"></span>
+        <button class="x" onclick="delPred(${i})">✕</button></div>
+        <div class="warn" data-f="warn"></div>`;
+    } else if (p.type === "rhyme") {
+      div.innerHTML = `<div class="row">
+        <b>rhyme</b> between positions
+        <input data-f="positions" class="mono" size="8" value="${p.positions}" placeholder="1,3">
+        <button class="x" onclick="delPred(${i})">✕</button></div>
+        <div class="note">comma-separated, 1-based; negative counts from the end</div>
+        <div class="warn" data-f="warn"></div>`;
+    } else {
+      div.innerHTML = `<div class="row">
+        <b>AQ</b> sum of
+        <input data-f="positions" class="mono" size="8" value="${p.positions}" placeholder="all words">
+        equals <input data-f="value" class="mono" size="6" value="${p.value}">
+        <button class="x" onclick="delPred(${i})">✕</button></div>
+        <div class="note">word AQ ranges 47&ndash;266; a full 12-word nym averages &asymp;1685 (max 3192)</div>
+        <div class="warn" data-f="warn"></div>`;
+    }
+    div.querySelectorAll("[data-f]").forEach((el) => {
+      if (el.dataset.f === "pos") el.value = p.pos;
+      el.addEventListener("input", () => { p[el.dataset.f] = el.value.trim(); refresh(); });
+    });
+    box.appendChild(div);
+  });
+  refresh();
+}
+
+function predSpec(p) {
+  if (p.type === "word") return p.word ? `word:${p.pos}=${p.word}` : null;
+  if (p.type === "rhyme") return p.positions ? `rhyme:${p.positions}` : null;
+  if (p.type === "aq") {
+    if (!p.value) return null;
+    return p.positions ? `aq:${p.value}:${p.positions}` : `aq:${p.value}`;
+  }
+  return null;
+}
+
+/* Star feasibility: the star occupies the comet's low 16 bits, so under
+   star s the last word's index is ((s & 0x7f) << 4) | checksum-nibble
+   (16 candidates) and the second-to-last's low 9 bits are (s >> 7) & 0x1ff
+   (4 candidates). */
+function lastWords(s) {
+  const out = [];
+  for (let c = 0; c < 16; c++) out.push(META.words[((s & 0x7f) << 4) | c]);
+  return out;
+}
+function secondLastWords(s) {
+  const out = [];
+  for (let f = 0; f < 4; f++) out.push(META.words[(f << 9) | ((s >> 7) & 0x1ff)]);
+  return out;
+}
+
+function currentStars() {
+  if ($("anyStar").checked) return [];
+  return $("stars").value.trim().split(/[\s,~]+/).filter(Boolean);
+}
+
+function refresh() {
+  $("starBox").style.display = $("anyStar").checked ? "none" : "";
+  const stars = currentStars();
+  const vals = stars.map((n) => [n, starValue(n)]);
+
+  /* star info panel */
+  let info = "";
+  for (const [name, v] of vals) {
+    if (v === null) { info += `<div class="err">~${name} is not a valid star name</div>`; continue; }
+    if (META) {
+      info += `<div style="margin-top:.4rem">under <b class="mono">~${name}</b> the last word can only be:` +
+        `<span class="chips">${lastWords(v).map((w) => `<button class="chip" onclick="pickLast('${w}')">${w}</button>`).join("")}</span>` +
+        `and the second-to-last only: <span class="chips">${secondLastWords(v).map((w) => `<span class="chip">${w}</span>`).join("")}</span></div>`;
+    }
+  }
+  $("starInfo").innerHTML = info;
+
+  /* per-predicate hints and warnings */
+  document.querySelectorAll("#preds .pred").forEach((div, i) => {
+    const p = preds[i];
+    const warn = div.querySelector('[data-f="warn"]');
+    warn.textContent = "";
+    if (p.type === "word" && META) {
+      const idx = META.words.indexOf(p.word);
+      const input = div.querySelector('[data-f="word"]');
+      input.classList.toggle("bad", !!p.word && idx < 0);
+      div.querySelector('[data-f="aqhint"]').textContent =
+        idx >= 0 ? `AQ ${META.aq[idx]}` : "";
+      if (idx >= 0 && !$("anyStar").checked && vals.length && vals.every(([, v]) => v !== null)) {
+        const pos = parseInt(p.pos, 10);
+        if (pos === -1 && !vals.some(([, v]) => (idx >> 4) === (v & 0x7f)))
+          warn.textContent = "impossible: no selected star allows this last word (see the list above)";
+        if (pos === -2 && !vals.some(([, v]) => (idx & 0x1ff) === ((v >> 7) & 0x1ff)))
+          warn.textContent = "impossible: no selected star allows this second-to-last word";
+      }
+    }
+  });
+
+  /* command preview */
+  $("cmd").textContent = buildCmd().join(" ");
+}
+
+function pickLast(w) {
+  const p = preds.find((q) => q.type === "word" && q.pos === "-1");
+  if (p) { p.word = w; renderPreds(); }
+  else { preds.push({ type: "word", pos: "-1", word: w }); renderPreds(); }
+}
+
+function buildCmd() {
+  const cmd = ["comet_miner", "-c", "-m"];
+  if ($("anyStar").checked) cmd.push("-a");
+  if ($("nymWords").value) cmd.push("-n", $("nymWords").value);
+  if ($("keepMining").checked) cmd.push("-k");
+  for (const p of preds) { const s = predSpec(p); if (s) cmd.push("-V", s); }
+  if (!$("anyStar").checked) cmd.push(...currentStars());
+  return cmd;
+}
+
+/* Mining */
+
+async function start() {
+  $("serverErr").textContent = "";
+  const body = {
+    anyStar: $("anyStar").checked,
+    stars: currentStars(),
+    nymWords: $("nymWords").value ? parseInt($("nymWords").value, 10) : null,
+    keepMining: $("keepMining").checked,
+    vanity: preds.map(predSpec).filter(Boolean),
+  };
+  const res = await fetch("/start", { method: "POST", body: JSON.stringify(body) });
+  const out = await res.json();
+  if (out.error) $("serverErr").textContent = out.error;
+}
+
+async function stop() { await fetch("/stop", { method: "POST", body: "{}" }); }
+
+function fmtRate(r) { return r >= 1000 ? (r / 1000).toFixed(1) + "k" : r; }
+
+async function poll() {
+  let s;
+  try { s = await (await fetch("/status")).json(); } catch { return; }
+  mining = s.status === "mining";
+  $("startBtn").disabled = mining;
+  $("stopBtn").disabled = !mining;
+  const rate = s.rate ? `, ${fmtRate(s.rate)}/s` : "";
+  $("status").innerHTML = s.status === "idle" ? "" :
+    `<span class="${mining ? "mining" : ""}">${s.status}</span> &mdash; ` +
+    `${s.tries.toLocaleString()} tries in ${s.elapsed}s${rate}`;
+  if (s.stderr && s.stderr.length && s.status === "error")
+    $("serverErr").textContent = s.stderr.join(" / ");
+  const box = $("results");
+  if (s.results.length) {
+    box.innerHTML = s.results.map((r) => `<div class="result">
+      <div class="nym">${r.mnemonym || ""}</div>
+      <div class="comet">${r.comet} &middot; ${(r.tries || 0).toLocaleString()} tries
+        <button class="chip" onclick="navigator.clipboard.writeText('${r.mnemonym}')">copy nym</button></div>
+      <details><summary>seed / ring / feed</summary>
+        <pre>seed: ${r.seed}\nring: ${r.ring}\nfeed: ${r.feed}</pre></details>
+    </div>`).reverse().join("");
+  } else if (!mining) {
+    box.innerHTML = '<span class="hint">nothing yet</span>';
+  } else {
+    box.innerHTML = '<span class="hint">mining&hellip;</span>';
+  }
+}
+
+/* Helpers */
+
+function rhymeHelper() {
+  const w = $("rhymeQ").value.trim();
+  const i = META.words.indexOf(w);
+  if (i < 0) { $("rhymeOut").innerHTML = w ? '<span class="hint">not in wordlist</span>' : ""; return; }
+  const c = META.rhyme[i];
+  const group = META.words.filter((_, j) => META.rhyme[j] === c && j !== i);
+  $("rhymeOut").innerHTML = group.length
+    ? group.map((g) => `<span class="chip">${g}</span>`).join("")
+    : '<span class="hint">rhymes with nothing in the wordlist</span>';
+}
+
+function aqOf(str) {
+  let sum = 0;
+  for (const ch of str.toLowerCase()) {
+    if (ch >= "0" && ch <= "9") sum += ch.charCodeAt(0) - 48;
+    else if (ch >= "a" && ch <= "z") sum += ch.charCodeAt(0) - 97 + 10;
+  }
+  return sum;
+}
+function aqHelper() {
+  const t = $("aqQ").value.trim();
+  $("aqOut").textContent = t ? "= " + aqOf(t) : "";
+}
+function aqFindHelper() {
+  const n = parseInt($("aqFind").value, 10);
+  if (!n) { $("aqFindOut").innerHTML = ""; return; }
+  const hits = META.words.filter((_, i) => META.aq[i] === n);
+  $("aqFindOut").innerHTML = hits.length
+    ? hits.slice(0, 40).map((w) => `<span class="chip">${w}</span>`).join("") +
+      (hits.length > 40 ? `<span class="hint"> +${hits.length - 40} more</span>` : "")
+    : '<span class="hint">no word has that AQ</span>';
+}
+
+init();
+</script>
+</body>
+</html>

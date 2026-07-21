@@ -472,6 +472,30 @@ fn buildBinary(
             .files = &.{"mnemonyms.c"},
             .flags = urbit_flags.items,
         });
+
+        // Vanity predicate modules: every .c file in pkg/vere/vanity is
+        // compiled in, so adding a predicate is just dropping in a file.
+        var vanity_files = std.array_list.Managed([]const u8).init(b.allocator);
+        var vanity_dir = try b.build_root.handle.openDir(
+            "pkg/vere/vanity",
+            .{ .iterate = true },
+        );
+        defer vanity_dir.close();
+        var vanity_it = vanity_dir.iterate();
+        while (try vanity_it.next()) |entry| {
+            if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".c"))
+                try vanity_files.append(try b.allocator.dupe(u8, entry.name));
+        }
+        std.mem.sort([]const u8, vanity_files.items, {}, struct {
+            fn lessThan(_: void, lhs: []const u8, rhs: []const u8) bool {
+                return std.mem.lessThan(u8, lhs, rhs);
+            }
+        }.lessThan);
+        urbit.addCSourceFiles(.{
+            .root = b.path("pkg/vere/vanity"),
+            .files = vanity_files.items,
+            .flags = urbit_flags.items,
+        });
     }
 
     // CI needs generated version.h so we install libvere as a quick fix

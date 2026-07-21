@@ -10,6 +10,7 @@
 #include "serial.h"
 #include "mnemonyms.h"
 #include "mnemonym_english.h"
+#include "vanity/vanity.h"
 #include <getopt.h>
 
 void
@@ -208,7 +209,7 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, c3_w lif_w, c3_w rif_w,
 static void
 _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
         uint8_t* tweak, c3_w lif_w, c3_w rif_w, c3_o nem_o, c3_w nyw_w,
-        c3_o kep_o) {
+        c3_o kep_o, vanity_filter* fil_u) {
   uint8_t salt[32];
   memset(salt, 0, 32);
   salt[0] = 'c';
@@ -252,7 +253,9 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
          ( (c3n == pef_o) ||
            (pef_s == fep_s) ) &&
          ( (0 == nyw_w) ||
-           (_nym_words(comet) <= nyw_w) ) ) {
+           (_nym_words(comet) <= nyw_w) ) &&
+         ( (NULL == fil_u) ||
+           (vanity_filter_check(fil_u, comet)) ) ) {
 
       printf("tries: %" PRIu64 "\n", tries);
 
@@ -333,12 +336,20 @@ static void _print_help(c3_c* name) {
   printf("  -a, --any-star       Mine under any star\n");
   printf("  -m, --mnemonym       Print the suite C comet as a two-dot mnemonym\n");
   printf("  -n, --nym-words N    Mine a mnemonym of at most N words (1-12)\n");
+  printf("  -V, --vanity SPEC    Only accept nyms satisfying a vanity predicate\n");
+  printf("                       (repeatable; all must match; implies -m)\n");
   printf("  -k, --keep-mining    Continue after finding a matching comet\n");
-  
+
+  printf("\nVANITY PREDICATES:\n");
+  vanity_print_predicates(stdout);
+  printf("\n  Positions refer to the nym as printed. Note that a comet's parent\n");
+  printf("  star occupies its low 16 bits, which constrains the last word to 16\n");
+  printf("  candidates (and the second-to-last to 4) under any one star.\n");
+
   printf("\nEXAMPLES:\n");
-  printf("  %s --help\n", name);
-  printf("  %s --verbose --output result.txt\n", name);
-  printf("  %s -c 42 -f\n", name);
+  printf("  %s -c -a -V word:-1=abyss\n", name);
+  printf("  %s -c -a -V rhyme:1,3 -V aq:250:1 -k\n", name);
+  printf("  %s -c -V 'aq:11121' sampel\n", name);
 }
 
 
@@ -359,6 +370,7 @@ main(c3_i   argc,
     {"any-star",  no_argument,        0, 'a'},
     {"mnemonym",    no_argument,        0, 'm'},
     {"nym-words",   required_argument,  0, 'n'},
+    {"vanity",      required_argument,  0, 'V'},
     {"keep-mining", no_argument,        0, 'k'},
     {0, 0, 0, 0}
   };
@@ -379,12 +391,15 @@ main(c3_i   argc,
   c3_c* nyw_c = NULL;
   c3_w  nyw_w = 0;
   c3_o  kep_o = c3n;
-  
+  vanity_filter* fil_u = NULL;
+
+  vanity_init(mnemonym_english_wordlist);
+
   c3_i opt_i;
   c3_i ind_i = 0;
-  
+
   // Parse command line arguments
-  while ((opt_i = getopt_long(argc, argv, "hbct:l:r:p:amn:k", opt_u, &ind_i)) != -1) {
+  while ((opt_i = getopt_long(argc, argv, "hbct:l:r:p:amn:kV:", opt_u, &ind_i)) != -1) {
     switch (opt_i) {
       case 'h': {
         _print_help(argv[0]);
@@ -433,6 +448,20 @@ main(c3_i   argc,
         break;
       }
 
+      case 'V': {
+        c3_c err_c[256];
+        if ( NULL == fil_u ) {
+          fil_u = vanity_filter_new();
+        }
+        if ( !vanity_filter_add(fil_u, optarg, err_c, sizeof(err_c)) ) {
+          fprintf(stderr, "--vanity %s: %s\n", optarg, err_c);
+          fprintf(stderr, "predicates:\n");
+          vanity_print_predicates(stderr);
+          exit(EXIT_FAILURE);
+        }
+        break;
+      }
+
       case 'k': {
         kep_o = c3y;
         break;
@@ -452,6 +481,16 @@ main(c3_i   argc,
   if ( (c3y == nem_o) && (c3y == suite_b) ) {
     fprintf(stderr, "--mnemonym requires suite C (-c)\n");
     exit(EXIT_FAILURE);
+  }
+
+  if ( (NULL != fil_u) && (c3y == suite_b) ) {
+    fprintf(stderr, "--vanity requires suite C (-c)\n");
+    exit(EXIT_FAILURE);
+  }
+
+  // A vanity match is about the nym, so always print it.
+  if ( NULL != fil_u ) {
+    nem_o = c3y;
   }
 
   if ( (c3n == suite_c) && (NULL != twe_c) ) {
@@ -555,7 +594,8 @@ main(c3_i   argc,
   }
 
   if ( c3y == suite_c ) {
-    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w, nem_o, nyw_w, kep_o);
+    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w, nem_o, nyw_w,
+            kep_o, fil_u);
   } else {
     _mine_b(sar_d, pef_o, pef_s, lif_w, rif_w, nyw_w, kep_o);
   }
