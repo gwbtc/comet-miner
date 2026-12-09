@@ -49,6 +49,12 @@ __attribute__((constructor)) static void _my_register(void) {
 - `vanity_word_text(idx)` / `vanity_word_aq(idx)` /
   `vanity_word_rhyme_class(idx)` — per-word attributes.
 - `vanity_lookup_word(str)` — wordlist index of a word (parse-time).
+- `vanity_wordlist_is_english()` — whether the active list is the
+  built-in English one (parse-time).
+
+The wordlist is whatever the miner was given: the built-in English
+list, or a custom one from `--wordlist`. Look words up through these
+accessors and never assume English.
 
 The last word of a nym contains the 4-bit checksum, so querying it costs
 one SHA-256; it is computed lazily and cached per candidate. Everything
@@ -69,7 +75,9 @@ derived per candidate:
   [tools/generate_rhyme_table.py](../../../tools/generate_rhyme_table.py)
   (CMU pronouncing dictionary, spelling fallback), which writes
   `vanity_rhyme_data.h` and `ui/rhyme-classes.json`. Follow that pattern
-  for new relations (syllable counts, anagram classes, ...).
+  for new relations (syllable counts, anagram classes, ...). Such a
+  table only fits the English list, so the predicate's `parse()` must
+  fail when `vanity_wordlist_is_english()` is false, as `rhyme` does.
 
 ## Positions, stars, and feasibility
 

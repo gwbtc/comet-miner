@@ -44,6 +44,7 @@ positional stars.
 | `-m`, `--mnemonym` | For suite C, print the comet's mnemonym in addition to its `@p`. |
 | `-n N`, `--nym-words N` | Only accept comets whose nym has at most `N` words. `N` must be between 1 and 12. |
 | `-V SPEC`, `--vanity SPEC` | Only accept comets whose nym satisfies a vanity predicate. Repeatable; all given predicates must match. Implies `-m` and requires suite C. |
+| `-w FILE`, `--wordlist FILE` | Print and match nyms with the words in `FILE` instead of the English list. See [Custom wordlists](#custom-wordlists). Implies `-m` and requires suite C. |
 | `-k`, `--keep-mining` | Continue mining and printing instead of stopping after the first valid result. |
 
 The miner always prints the number of attempts, seed, ring, feed, and comet for
@@ -126,6 +127,23 @@ two words of the nym: under any one star only 16 last words (and 4
 second-to-last words) are possible. Mining `word:-1=abyss` under a star
 that doesn't admit `abyss` never terminates. The mining UI shows the
 admissible words per star.
+
+### Custom wordlists
+
+`--wordlist FILE` swaps the English list for your own, both in the
+printed `mnemonym:` line and in every predicate: `word:N=WORD` looks
+`WORD` up in your list, and `aq:` sums your words. The file must hold
+exactly 2048 unique words, one per line, each made only of `a`-`z`.
+The miner trims trailing whitespace (so CRLF files work) and refuses a
+file with a blank line, a duplicate, any other character, or the wrong
+count, naming the line at fault.
+
+```sh
+$COMET_MINER -c -a -w mylist.txt -V word:-1=WORD
+```
+
+`rhyme:` only works with the built-in English list, since its table was
+generated from that list; with any other list the miner refuses it.
 
 To add a new predicate, drop a single `.c` file into
 [pkg/vere/vanity/](pkg/vere/vanity/) — see its
