@@ -1,3 +1,5 @@
+#include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
@@ -10,6 +12,7 @@
 #include "serial.h"
 #include "mnemonyms.h"
 #include "mnemonym_english.h"
+#include "vanity/vanity.h"
 #include <getopt.h>
 
 void
@@ -96,10 +99,79 @@ _nym_words(uint8_t comet[16]) {
   return 12 - (bits_w / 11);
 }
 
+/* _load_wordlist(): read and validate a 2048-word list, one per line.
+*/
+static const c3_c**
+_load_wordlist(const c3_c* pat_c)
+{
+  FILE* fil_u = fopen(pat_c, "r");
+  if ( NULL == fil_u ) {
+    fprintf(stderr, "--wordlist %s: %s\n", pat_c, strerror(errno));
+    exit(EXIT_FAILURE);
+  }
+
+  const c3_c** wor_c = c3_calloc(MNEMONYMS_WORDLIST_LENGTH * sizeof(*wor_c));
+  c3_c*        lin_c = NULL;
+  size_t       cap_i = 0;
+  ssize_t      len_i;
+  c3_w         num_w = 0;
+
+  while ( -1 != (len_i = getline(&lin_c, &cap_i, fil_u)) ) {
+    c3_w lno_w = num_w + 1;
+
+    // trim trailing whitespace, including the newline and any CR
+    while ( (len_i > 0) && isspace((c3_y)lin_c[len_i - 1]) ) {
+      lin_c[--len_i] = '\0';
+    }
+    if ( 0 == len_i ) {
+      fprintf(stderr, "--wordlist %s: line %u is blank\n", pat_c, lno_w);
+      exit(EXIT_FAILURE);
+    }
+    for ( ssize_t i = 0; i < len_i; i++ ) {
+      if ( (lin_c[i] < 'a') || (lin_c[i] > 'z') ) {
+        fprintf(stderr, "--wordlist %s: line %u: '%s' has a character "
+                        "outside a-z\n", pat_c, lno_w, lin_c);
+        exit(EXIT_FAILURE);
+      }
+    }
+    if ( num_w < MNEMONYMS_WORDLIST_LENGTH ) {
+      for ( c3_w i = 0; i < num_w; i++ ) {
+        if ( 0 == strcmp(wor_c[i], lin_c) ) {
+          fprintf(stderr, "--wordlist %s: line %u: '%s' repeats line %u\n",
+                  pat_c, lno_w, lin_c, i + 1);
+          exit(EXIT_FAILURE);
+        }
+      }
+      wor_c[num_w] = strdup(lin_c);
+    }
+    num_w++;
+  }
+  free(lin_c);
+  fclose(fil_u);
+
+  if ( MNEMONYMS_WORDLIST_LENGTH != num_w ) {
+    fprintf(stderr, "--wordlist %s: has %u words, needs exactly %u\n",
+            pat_c, num_w, MNEMONYMS_WORDLIST_LENGTH);
+    exit(EXIT_FAILURE);
+  }
+
+  // let the mnemonym library check the list too
+  mnemonym         ctx;
+  mnemonym_status  status = mnemonym_init(&ctx, false, 128, wor_c,
+                                          MNEMONYMS_WORDLIST_LENGTH);
+  if ( MNEMONYMS_OK != status ) {
+    fprintf(stderr, "--wordlist %s: %s\n", pat_c,
+            mnemonym_status_string(status));
+    exit(EXIT_FAILURE);
+  }
+  return wor_c;
+}
+
 static void
-_print_mnemonym(uint8_t comet[16]) {
+_print_mnemonym(uint8_t comet[16], const c3_c* const* wor_c) {
   uint8_t entropy[16];
-  char nym[256];
+  char* nym = NULL;
+  size_t nym_len = 0;
   mnemonym ctx;
 
   // Urbit atoms store bytes least-significant first; mnemonyms are big-endian.
@@ -108,12 +180,18 @@ _print_mnemonym(uint8_t comet[16]) {
   }
 
   // A nym is "false" unless it's verified from onchain data.
+  // Words in a custom wordlist have no length limit, so size the buffer
+  // from the library's first answer.
   mnemonym_status status = mnemonym_init(
-      &ctx, false, 128, mnemonym_english_wordlist,
-      MNEMONYMS_WORDLIST_LENGTH);
+      &ctx, false, 128, wor_c, MNEMONYMS_WORDLIST_LENGTH);
   if ( MNEMONYMS_OK == status ) {
-    status = mnemonym_to_nym(&ctx, entropy, sizeof(entropy), nym,
-                             sizeof(nym), NULL);
+    status = mnemonym_to_nym(&ctx, entropy, sizeof(entropy), NULL, 0,
+                             &nym_len);
+    if ( MNEMONYMS_BUFFER_TOO_SMALL == status ) {
+      nym = c3_malloc(nym_len);
+      status = mnemonym_to_nym(&ctx, entropy, sizeof(entropy), nym,
+                               nym_len, NULL);
+    }
   }
   if ( MNEMONYMS_OK != status ) {
     fprintf(stderr, "failed to encode mnemonym: %s\n",
@@ -121,6 +199,7 @@ _print_mnemonym(uint8_t comet[16]) {
     exit(EXIT_FAILURE);
   }
   printf("mnemonym: %s\n", nym);
+  c3_free(nym);
 }
 
 static void
@@ -208,7 +287,7 @@ _mine_b(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, c3_w lif_w, c3_w rif_w,
 static void
 _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
         uint8_t* tweak, c3_w lif_w, c3_w rif_w, c3_o nem_o, c3_w nyw_w,
-        c3_o kep_o) {
+        c3_o kep_o, vanity_filter* fil_u, const c3_c* const* wor_c) {
   uint8_t salt[32];
   memset(salt, 0, 32);
   salt[0] = 'c';
@@ -252,7 +331,9 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
          ( (c3n == pef_o) ||
            (pef_s == fep_s) ) &&
          ( (0 == nyw_w) ||
-           (_nym_words(comet) <= nyw_w) ) ) {
+           (_nym_words(comet) <= nyw_w) ) &&
+         ( (NULL == fil_u) ||
+           (vanity_filter_check(fil_u, comet)) ) ) {
 
       printf("tries: %" PRIu64 "\n", tries);
 
@@ -279,7 +360,7 @@ _mine_c(c3_d sar_d[1024], c3_o pef_o, c3_s pef_s, size_t tw_len,
       c3_free(fuw_c);
 
       if ( c3y == nem_o ) {
-        _print_mnemonym(comet);
+        _print_mnemonym(comet, wor_c);
       }
 
       u3_noun com = u3dc("scot", c3__p, u3i_bytes(16, comet));
@@ -333,12 +414,24 @@ static void _print_help(c3_c* name) {
   printf("  -a, --any-star       Mine under any star\n");
   printf("  -m, --mnemonym       Print the suite C comet as a two-dot mnemonym\n");
   printf("  -n, --nym-words N    Mine a mnemonym of at most N words (1-12)\n");
+  printf("  -V, --vanity SPEC    Only accept nyms satisfying a vanity predicate\n");
+  printf("                       (repeatable; all must match; implies -m)\n");
+  printf("  -w, --wordlist FILE  Print and match nyms with FILE, 2048 unique\n");
+  printf("                       words of a-z, one per line, instead of the\n");
+  printf("                       English list (implies -m; disables rhyme)\n");
   printf("  -k, --keep-mining    Continue after finding a matching comet\n");
-  
+
+  printf("\nVANITY PREDICATES:\n");
+  vanity_print_predicates(stdout);
+  printf("\n  Positions refer to the nym as printed. Note that a comet's parent\n");
+  printf("  star occupies its low 16 bits, which constrains the last word to 16\n");
+  printf("  candidates (and the second-to-last to 4) under any one star.\n");
+
   printf("\nEXAMPLES:\n");
-  printf("  %s --help\n", name);
-  printf("  %s --verbose --output result.txt\n", name);
-  printf("  %s -c 42 -f\n", name);
+  printf("  %s -c -a -V word:-1=abyss\n", name);
+  printf("  %s -c -a -V rhyme:1,3 -V aq:250:1 -k\n", name);
+  printf("  %s -c -V 'aq:11121' sampel\n", name);
+  printf("  %s -c -a -w mylist.txt -V word:1=WORD\n", name);
 }
 
 
@@ -359,6 +452,8 @@ main(c3_i   argc,
     {"any-star",  no_argument,        0, 'a'},
     {"mnemonym",    no_argument,        0, 'm'},
     {"nym-words",   required_argument,  0, 'n'},
+    {"vanity",      required_argument,  0, 'V'},
+    {"wordlist",    required_argument,  0, 'w'},
     {"keep-mining", no_argument,        0, 'k'},
     {0, 0, 0, 0}
   };
@@ -379,12 +474,18 @@ main(c3_i   argc,
   c3_c* nyw_c = NULL;
   c3_w  nyw_w = 0;
   c3_o  kep_o = c3n;
-  
+  vanity_filter* fil_u = NULL;
+  c3_c* wol_c = NULL;
+  const c3_c* const* wor_c = mnemonym_english_wordlist;
+  // -V specs name words, so parse them after -w has loaded the wordlist
+  c3_c** van_c = c3_calloc(argc * sizeof(*van_c));
+  c3_w   van_w = 0;
+
   c3_i opt_i;
   c3_i ind_i = 0;
-  
+
   // Parse command line arguments
-  while ((opt_i = getopt_long(argc, argv, "hbct:l:r:p:amn:k", opt_u, &ind_i)) != -1) {
+  while ((opt_i = getopt_long(argc, argv, "hbct:l:r:p:amn:kV:w:", opt_u, &ind_i)) != -1) {
     switch (opt_i) {
       case 'h': {
         _print_help(argv[0]);
@@ -433,6 +534,16 @@ main(c3_i   argc,
         break;
       }
 
+      case 'V': {
+        van_c[van_w++] = optarg;
+        break;
+      }
+
+      case 'w': {
+        wol_c = optarg;
+        break;
+      }
+
       case 'k': {
         kep_o = c3y;
         break;
@@ -452,6 +563,40 @@ main(c3_i   argc,
   if ( (c3y == nem_o) && (c3y == suite_b) ) {
     fprintf(stderr, "--mnemonym requires suite C (-c)\n");
     exit(EXIT_FAILURE);
+  }
+
+  if ( (0 != van_w) && (c3y == suite_b) ) {
+    fprintf(stderr, "--vanity requires suite C (-c)\n");
+    exit(EXIT_FAILURE);
+  }
+
+  if ( (NULL != wol_c) && (c3y == suite_b) ) {
+    fprintf(stderr, "--wordlist requires suite C (-c)\n");
+    exit(EXIT_FAILURE);
+  }
+
+  if ( NULL != wol_c ) {
+    wor_c = _load_wordlist(wol_c);
+  }
+  vanity_init(wor_c);
+
+  for ( c3_w i_w = 0; i_w < van_w; i_w++ ) {
+    c3_c err_c[256];
+    if ( NULL == fil_u ) {
+      fil_u = vanity_filter_new();
+    }
+    if ( !vanity_filter_add(fil_u, van_c[i_w], err_c, sizeof(err_c)) ) {
+      fprintf(stderr, "--vanity %s: %s\n", van_c[i_w], err_c);
+      fprintf(stderr, "predicates:\n");
+      vanity_print_predicates(stderr);
+      exit(EXIT_FAILURE);
+    }
+  }
+  c3_free(van_c);
+
+  // A vanity match or a custom wordlist is about the nym, so print it.
+  if ( (NULL != fil_u) || (NULL != wol_c) ) {
+    nem_o = c3y;
   }
 
   if ( (c3n == suite_c) && (NULL != twe_c) ) {
@@ -555,7 +700,8 @@ main(c3_i   argc,
   }
 
   if ( c3y == suite_c ) {
-    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w, nem_o, nyw_w, kep_o);
+    _mine_c(sar_d, pef_o, pef_s, twe_w, twe_y, lif_w, rif_w, nem_o, nyw_w,
+            kep_o, fil_u, wor_c);
   } else {
     _mine_b(sar_d, pef_o, pef_s, lif_w, rif_w, nyw_w, kep_o);
   }
