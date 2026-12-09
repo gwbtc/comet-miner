@@ -5,11 +5,13 @@
 
 #include "urcrypt.h"
 
+#include "mnemonym_english.h"
 #include "vanity_rhyme_data.h"
 
 /* Wordlist and derived tables */
 
 static const char *const *_wordlist = NULL;
+static bool _english = false;
 static uint32_t _aq[VANITY_WORDLIST_LENGTH];
 
 /* Alphanumeric Qabbala: digits are face value, a=10 .. z=35, and the
@@ -35,9 +37,19 @@ void
 vanity_init(const char *const *wordlist)
 {
   _wordlist = wordlist;
+  _english = true;
   for (size_t i = 0; i < VANITY_WORDLIST_LENGTH; i++) {
     _aq[i] = _aq_value(wordlist[i]);
+    if (0 != strcmp(wordlist[i], mnemonym_english_wordlist[i])) {
+      _english = false;
+    }
   }
+}
+
+bool
+vanity_wordlist_is_english(void)
+{
+  return _english;
 }
 
 int

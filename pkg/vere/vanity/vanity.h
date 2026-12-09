@@ -71,9 +71,17 @@ void vanity_register(const vanity_predicate *pred);
 typedef struct vanity_filter vanity_filter;
 
 /* Provide the 2048-entry mnemonym wordlist and precompute per-word
-** attributes.  Must be called before parsing or checking filters.
+** attributes.  Must be called before parsing or checking filters.  The
+** wordlist must outlive every filter.
 */
 void vanity_init(const char *const *wordlist);
+
+/* True iff the wordlist given to vanity_init() is the English list,
+** word for word.  Data generated offline from the English list (rhyme
+** classes) is only meaningful then; predicates built on such data
+** should refuse to parse otherwise.
+*/
+bool vanity_wordlist_is_english(void);
 
 vanity_filter *vanity_filter_new(void);
 bool vanity_filter_add(vanity_filter *fil, const char *spec, char *err,

@@ -3,7 +3,9 @@
 ** Two words rhyme when they share a rhyme class in the table generated
 ** from the CMU pronouncing dictionary (tools/generate_rhyme_table.py):
 ** identical phonemes from the last stressed vowel onward.  The same
-** word appearing at both positions satisfies the predicate.
+** word appearing at both positions satisfies the predicate.  The table
+** only covers the English wordlist, so with any other list the
+** predicate refuses to parse.
 */
 
 #include "vanity.h"
@@ -19,6 +21,11 @@ typedef struct {
 static void *
 _rhyme_parse(const char *args, char *err, size_t err_len)
 {
+  if (!vanity_wordlist_is_english()) {
+    snprintf(err, err_len,
+             "rhyme classes exist only for the English wordlist");
+    return NULL;
+  }
   rhyme_conf *conf = calloc(1, sizeof(*conf));
   if (NULL == conf) {
     snprintf(err, err_len, "out of memory");
